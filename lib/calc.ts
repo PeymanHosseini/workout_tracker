@@ -1,0 +1,457 @@
+import { ALL_DAYS, KCAL_PER_KG } from './constants';
+import type {
+  ArchivedWeek,
+  ArchiveViewMode,
+  DayPatch,
+  DayRow,
+  DisplayPeriod,
+  StoredData,
+  WeekStartDay,
+  WeekSummary,
+} from './types';
+
+export function getOrderedDays(startDay: WeekStartDay): WeekStartDay[] {
+  const startIndex = ALL_DAYS.indexOf(startDay);
+  return [...ALL_DAYS.slice(startIndex), ...ALL_DAYS.slice(0, startIndex)];
+}
+
+export function emptyRow(day: WeekStartDay): DayRow {
+  return { day, date: '', burn: '', eat: '', protein: '', carb: '', fat: '', weight: '' };
+}
+
+export function defaultWeek(startDay: WeekStartDay): DayRow[] {
+  return getOrderedDays(startDay).map((day) => emptyRow(day));
+}
+
+export function toNum(value: string): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) && value.trim() !== '' ? n : null;
+}
+
+export function average(values: Array<number | null>): number | null {
+  const filtered = values.filter((v): v is number => v !== null);
+  if (!filtered.length) return null;
+  return filtered.reduce((sum, value) => sum + value, 0) / filtered.length;
+}
+
+export function sum(values: Array<number | null>): number {
+  return values.filter((v): v is number => v !== null).reduce((a, b) => a + b, 0);
+}
+
+/** Trailing moving average. Gaps (null) are skipped, not treated as zero. */
+export function movingAverage(values: Array<number | null>, window: number): Array<number | null> {
+  return values.map((_, i) => {
+    const slice = values
+      .slice(Math.max(0, i - window + 1), i + 1)
+      .filter((v): v is number => v !== null);
+    return slice.length ? slice.reduce((a, b) => a + b, 0) / slice.length : null;
+  });
+}
+
+export function fmt(value: number | null, digits = 0): string {
+  return value === null ? '—' : value.toFixed(digits);
+}
+
+export function fmtSigned(value: number | null, digits = 0): string {
+  if (value === null) return '—';
+  return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
+}
+
+export function fmtDate(d: string): string {
+  if (!d) return '—';
+  const [y, m, day] = d.split('-');
+  return `${parseInt(day, 10)}/${parseInt(m, 10)}/${y.slice(2)}`;
+}
+
+export function monthLabelFromDate(date: string): string {
+  if (!date) return 'Unknown month';
+  const dt = new Date(`${date}T12:00:00`);
+  return dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+export function uid(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+}
+
+export function addDays(base: Date, days: number): Date {
+  const next = new Date(base);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+export function toISODate(date: Date): string {
+  // Format in local time so a noon-anchored date never shifts across the day boundary.
+  const y = date.getFullYear();
+  const m = `${date.getMonth() + 1}`.padStart(2, '0');
+  const d = `${date.getDate()}`.padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Summarise a set of day rows. Blank cells are excluded (counted as "not tracked"),
+ * never coerced to zero — so the average reflects only the days you actually logged.
+ */
+export function weekSummary(week: DayRow[]): WeekSummary {
+  const burns = week.map((r) => toNum(r.burn));
+  const eats = week.map((r) => toNum(r.eat));
+  const deficits = week.map((_, i) => {
+    const b = burns[i];
+    const e = eats[i];
+    return b !== null && e !== null ? b - e : null;
+  });
+
+  return {
+    burn: average(burns),
+    eat: average(eats),
+    deficit: average(deficits),
+    protein: average(week.map((r) => toNum(r.protein))),
+    carb: average(week.map((r) => toNum(r.carb))),
+    fat: average(week.map((r) => toNum(r.fat))),
+    weight: average(week.map((r) => toNum(r.weight))),
+  };
+}
+
+/** Total energy deficit across every logged day in a set of rows. */
+export function totalDeficit(rows: DayRow[]): number {
+  return sum(
+    rows.map((r) => {
+      const b = toNum(r.burn);
+      const e = toNum(r.eat);
+      return b !== null && e !== null ? b - e : null;
+    }),
+  );
+}
+
+export function expectedFatLossKg(deficitKcal: number): number {
+  return deficitKcal / KCAL_PER_KG;
+}
+
+export function sortHistoryByDate(history: ArchivedWeek[]): ArchivedWeek[] {
+  return [...history].sort((a, b) => {
+    const aKey = a.weekStart || a.archivedAt;
+    const bKey = b.weekStart || b.archivedAt;
+    const primary = aKey.localeCompare(bKey);
+    if (primary !== 0) return primary;
+    return a.archivedAt.localeCompare(b.archivedAt);
+  });
+}
+
+export function getFirstFilledWeight(rows: DayRow[]): string {
+  return rows.find((row) => row.weight.trim() !== '')?.weight ?? '';
+}
+
+export function getLastFilledWeight(rows: DayRow[]): string {
+  return [...rows].reverse().find((row) => row.weight.trim() !== '')?.weight ?? '';
+}
+
+/** Reorder rows for a new start day, preserving every day's data (including weight). */
+export function reorderWeekRows(rows: DayRow[], startDay: WeekStartDay): DayRow[] {
+  const byDay = new Map(rows.map((row) => [row.day, row] as const));
+  return getOrderedDays(startDay).map((day) => byDay.get(day) ?? emptyRow(day));
+}
+
+/**
+ * Switch the live week to a new start day. Rows keep their data by day name; if the week has
+ * dates, they are re-laid out consecutively from the new first day so they stay in order
+ * (anchored on the first dated row in the new order, e.g. Monday keeps its date).
+ */
+export function changeWeekStartDay(rows: DayRow[], startDay: WeekStartDay): DayRow[] {
+  const reordered = reorderWeekRows(rows, startDay);
+  const start = inferWeekStartDate(reordered, startDay);
+  if (!start) return reordered;
+  return reordered.map((row, i) => ({ ...row, date: toISODate(addDays(start, i)) }));
+}
+
+export function inferWeekStartDate(rows: DayRow[], startDay: WeekStartDay): Date | null {
+  const orderedDays = getOrderedDays(startDay);
+  const rowWithDate = rows.find((row) => row.date);
+  if (!rowWithDate) return null;
+
+  const date = new Date(`${rowWithDate.date}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const offset = orderedDays.indexOf(rowWithDate.day);
+  date.setDate(date.getDate() - Math.max(offset, 0));
+  return date;
+}
+
+/**
+ * Build the canonical archived rows. Blank numeric cells stay blank (not "0") so the
+ * archived averages match what the live week showed. Dates are inferred where missing.
+ */
+export function buildArchivedWeek(rawWeek: DayRow[], startDay: WeekStartDay): DayRow[] {
+  const orderedDays = getOrderedDays(startDay);
+  const byDay = new Map(rawWeek.map((row) => [row.day, row] as const));
+  const inferredStart = inferWeekStartDate(rawWeek, startDay);
+
+  return orderedDays.map((day, index) => {
+    const source = byDay.get(day) ?? emptyRow(day);
+    const inferredDate = inferredStart ? toISODate(addDays(inferredStart, index)) : '';
+    return {
+      day,
+      date: source.date || inferredDate,
+      burn: source.burn,
+      eat: source.eat,
+      protein: source.protein,
+      carb: source.carb,
+      fat: source.fat,
+      weight: source.weight,
+    };
+  });
+}
+
+export function summaryToArchivedWeek(
+  days: DayRow[],
+  startDay: WeekStartDay,
+  id: string,
+  archivedAt: string,
+): ArchivedWeek {
+  const s = weekSummary(days);
+  return {
+    id,
+    weekStartDay: startDay,
+    weekStart: days[0]?.date ?? '',
+    weekEnd: days[days.length - 1]?.date ?? '',
+    avgBurn: s.burn,
+    avgEat: s.eat,
+    avgDeficit: s.deficit,
+    avgProtein: s.protein,
+    avgCarb: s.carb,
+    avgFat: s.fat,
+    avgWeight: s.weight,
+    days,
+    archivedAt,
+  };
+}
+
+function sameWeek(a: ArchivedWeek, b: ArchivedWeek): boolean {
+  return a.weekStartDay === b.weekStartDay && a.weekStart === b.weekStart && a.weekEnd === b.weekEnd;
+}
+
+export function mergeHistory(existing: ArchivedWeek[], incoming: ArchivedWeek[]): ArchivedWeek[] {
+  const merged = [...existing];
+
+  for (const item of incoming) {
+    const normalized = migrateWeek(item);
+    const index = merged.findIndex((row) => sameWeek(row, normalized));
+    if (index === -1) merged.push(normalized);
+    else merged[index] = normalized.archivedAt > merged[index].archivedAt ? normalized : merged[index];
+  }
+
+  return sortHistoryByDate(merged);
+}
+
+/**
+ * Edit one day of an archived week and recompute that week's averages.
+ * Identity fields (id, archivedAt, weekStart/End) are kept so ordering and de-duplication don't change.
+ */
+export function updateArchivedDay(
+  history: ArchivedWeek[],
+  weekId: string,
+  dayIndex: number,
+  patch: DayPatch,
+): ArchivedWeek[] {
+  return history.map((w) => {
+    if (w.id !== weekId || !w.days[dayIndex]) return w;
+    const days = w.days.map((row, i) => (i === dayIndex ? { ...row, ...patch } : row));
+    return {
+      ...summaryToArchivedWeek(days, w.weekStartDay, w.id, w.archivedAt),
+      weekStart: w.weekStart,
+      weekEnd: w.weekEnd,
+    };
+  });
+}
+
+/**
+ * For each monthly period, the weekly periods with at least one day in that month (newest first).
+ * A week that spans two months is listed under both.
+ */
+export function groupWeeksByMonth(
+  weekly: DisplayPeriod[],
+  monthly: DisplayPeriod[],
+): Record<string, DisplayPeriod[]> {
+  const out: Record<string, DisplayPeriod[]> = {};
+  for (const month of monthly) {
+    const key = month.periodStart.slice(0, 7);
+    out[month.id] = weekly.filter((w) => w.days.some((d) => d.date.startsWith(key))).reverse();
+  }
+  return out;
+}
+
+export function buildMonthlyPeriods(history: ArchivedWeek[]): DisplayPeriod[] {
+  const dayMap = new Map<string, { row: DayRow; archivedAt: string; sourceId: string }>();
+
+  for (const week of history) {
+    for (const row of week.days) {
+      if (!row.date) continue;
+      const current = dayMap.get(row.date);
+      if (!current || week.archivedAt >= current.archivedAt) {
+        dayMap.set(row.date, { row, archivedAt: week.archivedAt, sourceId: week.id });
+      }
+    }
+  }
+
+  const groups = new Map<string, { days: DayRow[]; sourceIds: Set<string> }>();
+
+  for (const [date, payload] of [...dayMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const monthKey = date.slice(0, 7);
+    if (!groups.has(monthKey)) groups.set(monthKey, { days: [], sourceIds: new Set() });
+    const target = groups.get(monthKey)!;
+    target.days.push(payload.row);
+    target.sourceIds.add(payload.sourceId);
+  }
+
+  return [...groups.entries()].map(([monthKey, group]) => {
+    const days = [...group.days].sort((a, b) => a.date.localeCompare(b.date));
+    const summary = weekSummary(days);
+    const start = days[0]?.date ?? `${monthKey}-01`;
+    const end = days[days.length - 1]?.date ?? `${monthKey}-01`;
+
+    return {
+      id: `month-${monthKey}`,
+      mode: 'monthly',
+      label: monthLabelFromDate(start),
+      subLabel: `${fmtDate(start)} – ${fmtDate(end)}`,
+      periodStart: start,
+      periodEnd: end,
+      avgBurn: summary.burn,
+      avgEat: summary.eat,
+      avgDeficit: summary.deficit,
+      avgProtein: summary.protein,
+      avgCarb: summary.carb,
+      avgFat: summary.fat,
+      weight: summary.weight,
+      days,
+      sourceIds: [...group.sourceIds],
+    };
+  });
+}
+
+/**
+ * Flatten history into one row per calendar date, newest archive wins on overlap.
+ * Prevents double-counting when two archived weeks share a day.
+ */
+export function collectDailyRows(history: ArchivedWeek[]): DayRow[] {
+  const byDate = new Map<string, { row: DayRow; archivedAt: string }>();
+  for (const week of history) {
+    for (const row of week.days) {
+      if (!row.date) continue;
+      const current = byDate.get(row.date);
+      if (!current || week.archivedAt >= current.archivedAt) {
+        byDate.set(row.date, { row, archivedAt: week.archivedAt });
+      }
+    }
+  }
+  return [...byDate.values()]
+    .map((entry) => entry.row)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function buildWeeklyPeriods(history: ArchivedWeek[]): DisplayPeriod[] {
+  return history.map((w, i) => ({
+    id: w.id,
+    mode: 'weekly',
+    label: w.weekStart ? `${fmtDate(w.weekStart)} – ${fmtDate(w.weekEnd)}` : `Week ${i + 1}`,
+    subLabel: `Start day: ${w.weekStartDay} · Archived ${new Date(w.archivedAt).toLocaleDateString()}`,
+    periodStart: w.weekStart,
+    periodEnd: w.weekEnd,
+    avgBurn: w.avgBurn,
+    avgEat: w.avgEat,
+    avgDeficit: w.avgDeficit,
+    avgProtein: w.avgProtein,
+    avgCarb: w.avgCarb,
+    avgFat: w.avgFat,
+    weight: w.avgWeight,
+    days: w.days,
+    sourceIds: [w.id],
+  }));
+}
+
+export function buildWeightAxis(values: number[]) {
+  if (!values.length) {
+    return { domain: [50, 100] as [number, number], ticks: [50, 60, 70, 80, 90, 100] };
+  }
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  let lower = Math.floor((min - 5) / 10) * 10;
+  let upper = Math.ceil((max + 5) / 10) * 10;
+
+  if (upper - lower < 20) {
+    lower -= 10;
+    upper += 10;
+  }
+
+  const ticks: number[] = [];
+  for (let t = lower; t <= upper; t += 10) ticks.push(t);
+  return { domain: [lower, upper] as [number, number], ticks };
+}
+
+function isDayRow(value: unknown): value is DayRow {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return typeof r.day === 'string';
+}
+
+/** Normalise an arbitrary stored/imported object into a valid ArchivedWeek. */
+export function migrateWeek(raw: unknown): ArchivedWeek {
+  const w = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const days = Array.isArray(w.days) ? (w.days.filter(isDayRow) as DayRow[]) : [];
+  const summary = weekSummary(days);
+  const num = (v: unknown, fallback: number | null) =>
+    typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+  const legacyWeight = num(w.avgWeight, num(w.sundayWeight, summary.weight));
+
+  return {
+    id: typeof w.id === 'string' && w.id ? w.id : uid(),
+    weekStartDay: (ALL_DAYS as string[]).includes(w.weekStartDay as string)
+      ? (w.weekStartDay as WeekStartDay)
+      : 'Sunday',
+    weekStart: typeof w.weekStart === 'string' ? w.weekStart : days[0]?.date ?? '',
+    weekEnd: typeof w.weekEnd === 'string' ? w.weekEnd : days[days.length - 1]?.date ?? '',
+    avgBurn: num(w.avgBurn, summary.burn),
+    avgEat: num(w.avgEat, summary.eat),
+    avgDeficit: num(w.avgDeficit, summary.deficit),
+    avgProtein: num(w.avgProtein, summary.protein),
+    avgCarb: num(w.avgCarb, summary.carb),
+    avgFat: num(w.avgFat, summary.fat),
+    avgWeight: legacyWeight,
+    days,
+    archivedAt:
+      typeof w.archivedAt === 'string' && w.archivedAt ? w.archivedAt : new Date().toISOString(),
+  };
+}
+
+/** Validate + normalise an imported/stored blob. Returns null when it isn't usable. */
+export function parseStoredData(raw: unknown): StoredData | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+
+  if (r.history !== undefined && !Array.isArray(r.history)) return null;
+  if (r.week !== undefined && !Array.isArray(r.week)) return null;
+
+  const history = Array.isArray(r.history) ? r.history.map(migrateWeek) : [];
+  const week = Array.isArray(r.week) ? (r.week.filter(isDayRow) as DayRow[]) : undefined;
+  const weekStartDay = (ALL_DAYS as string[]).includes(r.weekStartDay as string)
+    ? (r.weekStartDay as WeekStartDay)
+    : undefined;
+  const archiveViewMode: ArchiveViewMode | undefined =
+    r.archiveViewMode === 'weekly' || r.archiveViewMode === 'monthly'
+      ? (r.archiveViewMode as ArchiveViewMode)
+      : undefined;
+
+  return { weekStartDay, archiveViewMode, week, history };
+}
+
+export function rowHasData(row: DayRow): boolean {
+  return Boolean(
+    row.date ||
+      row.burn.trim() ||
+      row.eat.trim() ||
+      row.protein.trim() ||
+      row.carb.trim() ||
+      row.fat.trim() ||
+      row.weight.trim(),
+  );
+}

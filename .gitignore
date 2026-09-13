@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+.env*
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+
+# local tooling / leftovers from the original starter export
+.claude/settings.local.json
+exported-assets/
+script.py
+script_1.py

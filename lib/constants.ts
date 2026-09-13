@@ -1,0 +1,48 @@
+import type { DayRow, WeekStartDay } from './types';
+
+export const STORAGE_KEY = 'cut-tracker-v5';
+
+/** kcal in one kg of body fat — used to convert an energy deficit into expected fat loss. */
+export const KCAL_PER_KG = 7700;
+
+/** Calendar order, Monday first. Any rotation works — `getOrderedDays` treats it as a cycle. */
+export const ALL_DAYS: WeekStartDay[] = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+export const DEFAULT_WEEK_START: WeekStartDay = 'Monday';
+
+export const NUMERIC_FIELDS: Array<keyof Pick<DayRow, 'burn' | 'eat' | 'protein' | 'carb' | 'fat'>> = [
+  'burn',
+  'eat',
+  'protein',
+  'carb',
+  'fat',
+];
+
+export const CHART_COLORS = {
+  burn: '#60a5fa',
+  eat: '#34d399',
+  deficit: '#fb7185',
+  protein: '#a78bfa',
+  carb: '#fbbf24',
+  fat: '#f97316',
+  weight: '#fb7185',
+  weightAvg: '#fbbf24',
+  grid: '#27272a',
+  axis: '#71717a',
+};
+
+export const TOOLTIP_STYLE = {
+  backgroundColor: '#18181b',
+  border: '1px solid #3f3f46',
+  borderRadius: '8px',
+  fontSize: '12px',
+  color: '#f4f4f5',
+};
