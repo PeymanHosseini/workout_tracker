@@ -444,6 +444,24 @@ export function parseStoredData(raw: unknown): StoredData | null {
   return { weekStartDay, archiveViewMode, week, history };
 }
 
+/** True when the row holds at least one logged value (a date alone doesn't count). */
+export function rowHasValues(row: DayRow): boolean {
+  return Boolean(
+    row.burn.trim() || row.eat.trim() || row.protein.trim() || row.carb.trim() || row.fat.trim() || row.weight.trim(),
+  );
+}
+
+/**
+ * Archived days plus the live week's dated rows, so today's entries show up in trends
+ * before the week is archived. An archived day wins if both cover the same date.
+ */
+export function collectDailyRowsWithLive(history: ArchivedWeek[], liveWeek: DayRow[]): DayRow[] {
+  const archived = collectDailyRows(history);
+  const seen = new Set(archived.map((row) => row.date));
+  const live = liveWeek.filter((row) => row.date && !seen.has(row.date));
+  return [...archived, ...live].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function rowHasData(row: DayRow): boolean {
   return Boolean(
     row.date ||

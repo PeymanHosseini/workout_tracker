@@ -10,7 +10,7 @@ import {
   buildWeeklyPeriods,
   buildWeightAxis,
   changeWeekStartDay,
-  collectDailyRows,
+  collectDailyRowsWithLive,
   defaultWeek,
   expectedFatLossKg,
   fmtDate,
@@ -21,6 +21,7 @@ import {
   parseStoredData,
   reorderWeekRows,
   rowHasData,
+  rowHasValues,
   sortHistoryByDate,
   summaryToArchivedWeek,
   toISODate,
@@ -133,7 +134,7 @@ export function TrackerApp() {
     return `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}`;
   }, [week, weekStartDay]);
 
-  const dailyRows = useMemo(() => collectDailyRows(history), [history]);
+  const dailyRows = useMemo(() => collectDailyRowsWithLive(history, week), [history, week]);
 
   const trendChartData = useMemo<TrendPoint[]>(
     () =>
@@ -176,7 +177,7 @@ export function TrackerApp() {
 
     return {
       periodsTracked: displayPeriods.length,
-      daysTracked: dailyRows.length,
+      daysTracked: dailyRows.filter(rowHasValues).length,
       avgDailyBurn: average(dayBurns),
       avgDailyEat: average(dayEats),
       avgDailyDeficit: average(dayDeficits),

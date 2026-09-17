@@ -71,8 +71,8 @@ export function TrendsTab({
         <div>
           <h1 className="text-xl font-bold">Trends</h1>
           <p className="mt-0.5 text-sm text-zinc-500">
-            {trendStats.periodsTracked} {archiveViewMode === 'weekly' ? 'weeks' : 'months'} · {trendStats.daysTracked}{' '}
-            archived days
+            {trendStats.periodsTracked} archived {archiveViewMode === 'weekly' ? 'weeks' : 'months'} ·{' '}
+            {trendStats.daysTracked} days logged (current week included)
           </p>
         </div>
         <div className="inline-flex overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900">
