@@ -93,6 +93,8 @@ export type TdeeEstimate = {
 
 export type StoredData = {
   goal?: Goal;
+  /** ISO timestamp of the last full export, for the backup reminder. */
+  lastBackupAt?: string;
   weekStartDay?: WeekStartDay;
   archiveViewMode?: ArchiveViewMode;
   week?: DayRow[];

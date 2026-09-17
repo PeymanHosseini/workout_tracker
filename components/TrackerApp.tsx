@@ -11,6 +11,7 @@ import {
   buildWeightAxis,
   changeWeekStartDay,
   currentWeekRows,
+  daysSince,
   collectDailyRowsWithLive,
   defaultWeek,
   estimateTdee,
@@ -35,7 +36,7 @@ import {
   weekSummary,
 } from '../lib/calc';
 import type { ArchivedWeek, ArchiveViewMode, DayPatch, DayRow, Goal, Tab, WeekStartDay } from '../lib/types';
-import { Btn, Toast } from './ui';
+import { BackupNotice, Btn, Toast } from './ui';
 import { GoalCard } from './GoalCard';
 import { WeekTab } from './WeekTab';
 import { ArchiveTab } from './ArchiveTab';
@@ -52,6 +53,7 @@ export function TrackerApp() {
   const [week, setWeek] = useState<DayRow[]>(() => currentWeekRows(DEFAULT_WEEK_START));
   const [history, setHistory] = useState<ArchivedWeek[]>([]);
   const [goal, setGoal] = useState<Goal>(DEFAULT_GOAL);
+  const [lastBackupAt, setLastBackupAt] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('week');
   const [openPeriods, setOpenPeriods] = useState<Set<string>>(new Set());
   const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
@@ -73,6 +75,7 @@ export function TrackerApp() {
         setWeekStartDay(savedStartDay);
         setArchiveViewMode(parsed.archiveViewMode ?? 'weekly');
         setGoal(parsed.goal ?? DEFAULT_GOAL);
+        setLastBackupAt(parsed.lastBackupAt);
         setWeek(
           parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay),
         );
@@ -93,7 +96,7 @@ export function TrackerApp() {
       try {
         window.localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ goal, weekStartDay, archiveViewMode, week, history }),
+          JSON.stringify({ goal, lastBackupAt, weekStartDay, archiveViewMode, week, history }),
         );
       } catch {
         showToast('Could not save — storage may be full.');
@@ -102,7 +105,7 @@ export function TrackerApp() {
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
-  }, [goal, weekStartDay, archiveViewMode, week, history]);
+  }, [goal, lastBackupAt, weekStartDay, archiveViewMode, week, history]);
 
   // Close dropdowns on outside click.
   useEffect(() => {
@@ -144,6 +147,10 @@ export function TrackerApp() {
   const dailyRows = useMemo(() => collectDailyRowsWithLive(history, week), [history, week]);
 
   const goalStats = useMemo(() => goalProgress(dailyRows, goal), [dailyRows, goal]);
+
+  // Only nag once there's something worth losing.
+  const backupAgeDays = daysSince(lastBackupAt);
+  const backupIsStale = history.length > 0 && (backupAgeDays === null || backupAgeDays >= 14);
 
   const trendChartData = useMemo<TrendPoint[]>(
     () =>
@@ -269,6 +276,7 @@ export function TrackerApp() {
 
   function exportBackup() {
     download(`cut-tracker-full-${toISODate(new Date())}.json`, { goal, weekStartDay, archiveViewMode, week, history });
+    setLastBackupAt(new Date().toISOString());
     setMenuOpen(false);
     showToast('Full backup exported.');
   }
@@ -398,6 +406,8 @@ export function TrackerApp() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+        {backupIsStale && <BackupNotice days={backupAgeDays} onExport={exportBackup} />}
+
         {tab === 'week' && (
           <>
             <GoalCard goal={goal} progress={goalStats} onChange={setGoal} />

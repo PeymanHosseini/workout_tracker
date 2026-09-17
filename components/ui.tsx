@@ -81,6 +81,22 @@ export function Toast({ message, visible }: { message: string; visible: boolean 
   );
 }
 
+/** Nudge shown when the only copy of the data is getting old. */
+export function BackupNotice({ days, onExport }: { days: number | null; onExport: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-900/60 bg-amber-950/30 px-4 py-3">
+      <p className="text-sm text-amber-200/90">
+        {days === null
+          ? 'Your data lives only in this browser and has never been backed up.'
+          : `Last backup was ${days} days ago — this browser holds the only copy.`}
+      </p>
+      <Btn size="sm" onClick={onExport}>
+        Export backup
+      </Btn>
+    </div>
+  );
+}
+
 export function EmptyState({ icon, title, hint }: { icon: string; title: string; hint: string }) {
   return (
     <div className="flex flex-col items-center py-20 text-center text-zinc-600">

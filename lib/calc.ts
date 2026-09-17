@@ -507,6 +507,14 @@ export function loggingStreak(rows: DayRow[], today: Date = new Date()): number 
   return streak;
 }
 
+/** Whole days between an ISO timestamp and now; null when never set or unparseable. */
+export function daysSince(iso: string | undefined, now: Date = new Date()): number | null {
+  if (!iso) return null;
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return null;
+  return Math.floor((now.getTime() - then) / 86400000);
+}
+
 export function buildWeightAxis(values: number[]) {
   if (!values.length) {
     return { domain: [50, 100] as [number, number], ticks: [50, 60, 70, 80, 90, 100] };
@@ -586,7 +594,9 @@ export function parseStoredData(raw: unknown): StoredData | null {
       ? (r.archiveViewMode as ArchiveViewMode)
       : undefined;
 
-  return { goal, weekStartDay, archiveViewMode, week, history };
+  const lastBackupAt = typeof r.lastBackupAt === 'string' ? r.lastBackupAt : undefined;
+
+  return { goal, lastBackupAt, weekStartDay, archiveViewMode, week, history };
 }
 
 /** True when the row holds at least one logged value (a date alone doesn't count). */
