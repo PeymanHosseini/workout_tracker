@@ -14,11 +14,10 @@ export type OfflineStore = TrackerStore & { dispose: () => void };
  *
  * Every save lands in a local cache first and only then goes to the server, so a dropped
  * connection never costs you an entry. A failed save is remembered and retried when the
- * browser comes back online. Because the app saves its whole state, the "queue" is just
- * the latest snapshot — the newest write wins, which is right when one person owns the data.
+ * browser comes back online; queued edits collapse into the latest snapshot.
  *
- * Cross-device caveat: a device that was offline will overwrite the server with its own
- * snapshot when it reconnects. Per-day merging is the fix, once that matters.
+ * The snapshot isn't written wholesale: the remote store diffs it per day, so reconnecting
+ * writes only the days edited here and leaves days another device changed alone.
  */
 export function createOfflineStore(
   remote: TrackerStore,

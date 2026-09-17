@@ -187,3 +187,95 @@ export function rowsToSnapshot({
     history,
   };
 }
+
+/** The stored rows for one user, as written or as read back. */
+export type RowSet = {
+  profile: ProfileRow;
+  entries: EntryRow[];
+  weeks: ArchivedWeekRow[];
+};
+
+const ENTRY_FIELDS = ['burn', 'eat', 'protein', 'carb', 'fat', 'weight'] as const;
+
+/** Numeric columns can come back as strings; compare by value, not by representation. */
+function sameEntry(a: EntryRow, b: EntryRow): boolean {
+  return ENTRY_FIELDS.every((field) => {
+    const x = a[field];
+    const y = b[field];
+    if (x === null || y === null) return x === y;
+    return Number(x) === Number(y);
+  });
+}
+
+const weekKey = (week: ArchivedWeekRow) => `${week.week_start}:${week.week_end}`;
+
+/**
+ * What actually changed since `baseline` — so a save touches only the days you edited
+ * rather than rewriting the whole history (and rather than clobbering days another
+ * device changed in the meantime).
+ *
+ * With no baseline (first save of a session, or after an offline start) deletes are
+ * withheld: this copy can't tell "deleted here" from "added elsewhere", and losing a
+ * day is worse than keeping a stale one.
+ */
+export function diffRows(
+  baseline: RowSet | null,
+  next: RowSet,
+): {
+  entryUpserts: EntryRow[];
+  entryDeletes: string[];
+  weekUpserts: ArchivedWeekRow[];
+  weekDeletes: ArchivedWeekRow[];
+  profileChanged: boolean;
+} {
+  const prevEntries = new Map((baseline?.entries ?? []).map((entry) => [entry.date, entry] as const));
+  const nextEntries = new Map(next.entries.map((entry) => [entry.date, entry] as const));
+
+  const entryUpserts = next.entries.filter((entry) => {
+    const before = prevEntries.get(entry.date);
+    return !before || !sameEntry(before, entry);
+  });
+
+  const entryDeletes = baseline
+    ? [...prevEntries.keys()].filter((date) => !nextEntries.has(date))
+    : [];
+
+  const prevWeeks = new Map((baseline?.weeks ?? []).map((week) => [weekKey(week), week] as const));
+  const nextWeeks = new Map(next.weeks.map((week) => [weekKey(week), week] as const));
+
+  const weekUpserts = next.weeks.filter((week) => {
+    const before = prevWeeks.get(weekKey(week));
+    return !before || before.archived_at !== week.archived_at || before.week_start_day !== week.week_start_day;
+  });
+
+  const weekDeletes = baseline
+    ? [...prevWeeks.entries()].filter(([key]) => !nextWeeks.has(key)).map(([, week]) => week)
+    : [];
+
+  const profileChanged =
+    !baseline || (Object.keys(next.profile) as Array<keyof ProfileRow>).some((key) => {
+      const a = baseline.profile[key];
+      const b = next.profile[key];
+      if (a === null || b === null || typeof a === 'string' || typeof b === 'string') return a !== b;
+      return Number(a) !== Number(b);
+    });
+
+  return { entryUpserts, entryDeletes, weekUpserts, weekDeletes, profileChanged };
+}
+
+/** Keep only the columns we store, so DB extras (user_id, updated_at) don't affect comparisons. */
+export function normalizeEntry(row: Record<string, unknown>): EntryRow {
+  const value = (key: string) => {
+    const raw = row[key];
+    return raw === null || raw === undefined ? null : Number(raw);
+  };
+  return {
+    date: String(row.date),
+    burn: value('burn'),
+    eat: value('eat'),
+    protein: value('protein'),
+    carb: value('carb'),
+    fat: value('fat'),
+    weight: value('weight'),
+  };
+}

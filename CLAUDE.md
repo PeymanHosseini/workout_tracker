@@ -110,11 +110,16 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   Averages are **always recomputed** by `lib/calc.ts` — never read back from storage.
 - The `service_role` key must never appear in client code or the repo.
 - **Offline**: `createOfflineStore` writes every save to a per-user `localStorage` cache first,
-  then to Postgres; a failed write is retried on the browser's `online` event. Saves coalesce to
-  the latest snapshot (last write wins — fine for one owner, but a device that was offline will
-  overwrite newer server data; per-day merging is the fix when that matters). `load` throws when
-  the server is unreachable **and** there's no cache, so the app blocks saving instead of
-  overwriting real rows with an empty snapshot. Signing out clears the cache.
+  then to Postgres; a failed write is retried on the browser's `online` event, and queued edits
+  coalesce to the latest snapshot. `load` throws when the server is unreachable **and** there's no
+  cache, so the app blocks saving instead of overwriting real rows with an empty snapshot.
+  Signing out clears the cache.
+- **Writes are per day.** `createSupabaseStore` keeps a baseline of what the server holds and
+  `diffRows` reduces a save to the days that actually changed — an unchanged save writes nothing,
+  editing one day writes one row, and a reconnecting device leaves days it never touched alone.
+  With no baseline (offline start) it re-reads first, and **withholds deletes**: this copy can't
+  tell "deleted here" from "added on another device", and losing a day is worse than keeping a
+  stale one.
 
 ## Invariants — do not break these
 
