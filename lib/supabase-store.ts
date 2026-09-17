@@ -32,9 +32,26 @@ export function createSupabaseStore(client: SupabaseClient, userId: string): Tra
     };
   }
 
+  /**
+   * Retry a failed read a few times before giving up. A failed first load blocks saving for the
+   * whole session (see TrackerApp), so a transient blip — a network hiccup, or the API briefly
+   * rejecting a just-issued token as "issued in the future" — shouldn't be allowed to cause it.
+   */
+  async function readRowsWithRetry(): Promise<RowSet> {
+    const delays = [300, 800, 2000];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await readRows();
+      } catch (error) {
+        if (attempt >= delays.length) throw error;
+        await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+      }
+    }
+  }
+
   return {
     async load() {
-      const rows = await readRows();
+      const rows = await readRowsWithRetry();
       baseline = rows;
       return rowsToSnapshot({ profile: rows.profile ?? null, entries: rows.entries, weeks: rows.weeks });
     },

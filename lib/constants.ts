@@ -44,6 +44,24 @@ export const DAYS_BY_JS_INDEX: WeekStartDay[] = [
   'Saturday',
 ];
 
+/** Limits for a typed number. Mirrors the check constraints in supabase/migrations. */
+export type NumberRule = { min: number; max: number; decimals: number };
+
+export const FIELD_RULES: Record<'burn' | 'eat' | 'protein' | 'carb' | 'fat' | 'weight', NumberRule> = {
+  burn: { min: 0, max: 20000, decimals: 0 },
+  eat: { min: 0, max: 20000, decimals: 0 },
+  protein: { min: 0, max: 2000, decimals: 0 },
+  carb: { min: 0, max: 2000, decimals: 0 },
+  fat: { min: 0, max: 2000, decimals: 0 },
+  weight: { min: 20, max: 400, decimals: 2 },
+};
+
+/** Goal inputs: profiles.goal_target_weight is numeric(5,2), goal_weekly_rate numeric(4,2). */
+export const GOAL_RULES: Record<'targetWeight' | 'weeklyRate', NumberRule> = {
+  targetWeight: { min: 20, max: 400, decimals: 2 },
+  weeklyRate: { min: 0, max: 5, decimals: 2 },
+};
+
 export const NUMERIC_FIELDS: Array<keyof Pick<DayRow, 'burn' | 'eat' | 'protein' | 'carb' | 'fat'>> = [
   'burn',
   'eat',

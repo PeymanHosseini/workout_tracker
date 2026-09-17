@@ -6,9 +6,11 @@ import {
   summaryToArchivedWeek,
   toISODate,
   toNum,
+  withinRule,
 } from './calc';
 import {
   DAYS_BY_JS_INDEX,
+  FIELD_RULES,
   DEFAULT_GOAL,
   DEFAULT_LANGUAGE,
   DEFAULT_THEME,
@@ -94,14 +96,18 @@ export function entryToDayRow(entry: EntryRow | undefined, date: string): DayRow
 /** A tracked day as a row, or null when nothing was logged (so we store no row at all). */
 export function dayRowToEntry(row: DayRow): EntryRow | null {
   if (!row.date || !rowHasValues(row)) return null;
+  // A value outside the database's limits (e.g. weight "7" while "76" is still being typed)
+  // is held back rather than sent: the write would be refused and stall the sync.
+  const valid = (field: keyof typeof FIELD_RULES) =>
+    withinRule(row[field], FIELD_RULES[field]) ? toNum(row[field]) : null;
   return {
     date: row.date,
-    burn: toNum(row.burn),
-    eat: toNum(row.eat),
-    protein: toNum(row.protein),
-    carb: toNum(row.carb),
-    fat: toNum(row.fat),
-    weight: toNum(row.weight),
+    burn: valid('burn'),
+    eat: valid('eat'),
+    protein: valid('protein'),
+    carb: valid('carb'),
+    fat: valid('fat'),
+    weight: valid('weight'),
   };
 }
 
@@ -276,7 +282,8 @@ export function diffRows(
     !baseline || (Object.keys(next.profile) as Array<keyof ProfileRow>).some((key) => {
       const a = baseline.profile[key];
       const b = next.profile[key];
-      if (a === null || b === null || typeof a === 'string' || typeof b === 'string') return a !== b;
+      // `== null` covers undefined too: Number(undefined) is NaN, which never equals itself.
+      if (a == null || b == null || typeof a === 'string' || typeof b === 'string') return a !== b;
       return Number(a) !== Number(b);
     });
 
