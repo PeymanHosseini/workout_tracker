@@ -56,6 +56,7 @@ export function SettingsTab({
   onLanguageChange,
   onSignOut,
   onExport,
+  onExportArchive,
   onImport,
   onResetWeek,
   onClearArchive,
@@ -73,6 +74,7 @@ export function SettingsTab({
   onLanguageChange: (language: Language) => void;
   onSignOut?: () => void;
   onExport: () => void;
+  onExportArchive: () => void;
   onImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onResetWeek: () => void;
   onClearArchive: () => void;
@@ -154,6 +156,9 @@ export function SettingsTab({
         <div className="flex flex-wrap gap-2">
           <Btn size="sm" onClick={onExport}>
             {t('settings.export')}
+          </Btn>
+          <Btn size="sm" onClick={onExportArchive}>
+            {t('archive.export')}
           </Btn>
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-700">
             {t('settings.import')}

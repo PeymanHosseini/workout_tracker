@@ -41,7 +41,6 @@ export function ArchiveTab({
   compareData,
   defColor,
   onSetViewMode,
-  onExportArchive,
   onClearArchive,
   onToggleOpen,
   onCompare,
@@ -58,7 +57,6 @@ export function ArchiveTab({
   compareData: { a: DisplayPeriod; b: DisplayPeriod } | null;
   defColor: (v: number | null) => string;
   onSetViewMode: (mode: ArchiveViewMode) => void;
-  onExportArchive: () => void;
   onClearArchive: () => void;
   onToggleOpen: (id: string) => void;
   onCompare: (aId: string, bId: string) => void;
@@ -99,9 +97,6 @@ export function ArchiveTab({
               {t('archive.monthlyView')}
             </button>
           </div>
-          <Btn size="sm" onClick={onExportArchive}>
-            {t('archive.export')}
-          </Btn>
         </div>
       </div>
 

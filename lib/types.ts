@@ -12,7 +12,7 @@ export type ArchiveViewMode = 'weekly' | 'monthly';
 /** 'system' follows the device setting. */
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-export type Language = 'en' | 'de' | 'es';
+export type Language = 'en' | 'de' | 'es' | 'tr';
 
 export type DayRow = {
   day: WeekStartDay;

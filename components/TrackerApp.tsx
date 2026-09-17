@@ -280,7 +280,7 @@ function TrackerAppInner({
   }
 
   function archiveWeek() {
-    if (!week.some(rowHasData)) {
+    if (!week.some(rowHasValues)) {
       showToast(t('toast.needData'));
       return;
     }
@@ -341,8 +341,10 @@ function TrackerAppInner({
   }
 
   function exportBackup() {
+    const exportedAt = new Date().toISOString();
     download(`cut-tracker-full-${toISODate(new Date())}.json`, {
       goal,
+      lastBackupAt: exportedAt,
       theme,
       language,
       weekStartDay,
@@ -350,7 +352,7 @@ function TrackerAppInner({
       week,
       history,
     });
-    setLastBackupAt(new Date().toISOString());
+    setLastBackupAt(exportedAt);
     setMenuOpen(false);
     showToast(t('toast.backupExported'));
   }
@@ -375,12 +377,14 @@ function TrackerAppInner({
       const importedHistory = parsed.history ?? [];
       setHistory((prev) => mergeHistory(prev, importedHistory));
 
-      if (!week.some(rowHasData) && parsed.week) {
+      if (!week.some(rowHasValues) && parsed.week?.some(rowHasValues)) {
         const importedWeekStartDay = parsed.weekStartDay ?? weekStartDay;
         setWeekStartDay(importedWeekStartDay);
         setWeek(reorderWeekRows(parsed.week, importedWeekStartDay));
       }
 
+      // The file on disk is itself a backup: keep its date so the reminder isn't wrong.
+      setLastBackupAt(parsed.lastBackupAt ?? new Date().toISOString());
       setOpenPeriods(new Set());
       setCompareIds(null);
       showToast(t('toast.imported', { count: importedHistory.length }));
@@ -487,7 +491,7 @@ function TrackerAppInner({
       </header>
 
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
-        {backupIsStale && <BackupNotice days={backupAgeDays} onExport={exportBackup} />}
+        {backupIsStale && screen === 'week' && <BackupNotice days={backupAgeDays} onExport={exportBackup} />}
 
         {screen === 'week' && (
           <WeekTab
@@ -509,7 +513,6 @@ function TrackerAppInner({
             compareData={compareData}
             defColor={defColor}
             onSetViewMode={changeViewMode}
-            onExportArchive={exportArchiveOnly}
             onClearArchive={clearArchive}
             onToggleOpen={toggleOpen}
             onCompare={(aId, bId) => setCompareIds([aId, bId])}
@@ -534,6 +537,7 @@ function TrackerAppInner({
             onLanguageChange={onLanguageChange}
             onSignOut={account?.onSignOut}
             onExport={exportBackup}
+            onExportArchive={exportArchiveOnly}
             onImport={importBackup}
             onResetWeek={resetWeek}
             onClearArchive={clearArchive}

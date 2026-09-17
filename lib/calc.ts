@@ -607,7 +607,9 @@ export function parseStoredData(raw: unknown): StoredData | null {
   const theme: ThemeMode =
     r.theme === 'light' || r.theme === 'dark' || r.theme === 'system' ? r.theme : DEFAULT_THEME;
   const language: Language =
-    r.language === 'en' || r.language === 'de' || r.language === 'es' ? r.language : DEFAULT_LANGUAGE;
+    r.language === 'en' || r.language === 'de' || r.language === 'es' || r.language === 'tr'
+      ? r.language
+      : DEFAULT_LANGUAGE;
 
   return { goal, theme, language, lastBackupAt, weekStartDay, archiveViewMode, week, history };
 }

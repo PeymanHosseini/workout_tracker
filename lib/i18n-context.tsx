@@ -24,5 +24,5 @@ export function useT() {
 export function browserLanguage(): Language {
   if (typeof navigator === 'undefined') return DEFAULT_LANGUAGE;
   const tag = navigator.language.slice(0, 2).toLowerCase();
-  return tag === 'de' || tag === 'es' ? tag : DEFAULT_LANGUAGE;
+  return tag === 'de' || tag === 'es' || tag === 'tr' ? tag : DEFAULT_LANGUAGE;
 }

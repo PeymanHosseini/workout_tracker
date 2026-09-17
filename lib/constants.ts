@@ -27,6 +27,7 @@ export const LANGUAGES: Array<{ code: Language; label: string }> = [
   { code: 'en', label: 'English' },
   { code: 'de', label: 'Deutsch' },
   { code: 'es', label: 'Español' },
+  { code: 'tr', label: 'Türkçe' },
 ];
 
 export const DEFAULT_WEEK_START: WeekStartDay = 'Monday';
