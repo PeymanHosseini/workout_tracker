@@ -1,10 +1,21 @@
 import { parseStoredData } from './calc';
 import { STORAGE_KEY } from './constants';
-import type { ArchivedWeek, ArchiveViewMode, DayRow, Goal, StoredData, WeekStartDay } from './types';
+import type {
+  ArchivedWeek,
+  ArchiveViewMode,
+  DayRow,
+  Goal,
+  Language,
+  StoredData,
+  ThemeMode,
+  WeekStartDay,
+} from './types';
 
 /** Everything the app persists for one user. */
 export type TrackerSnapshot = {
   goal: Goal;
+  theme: ThemeMode;
+  language: Language;
   lastBackupAt?: string;
   weekStartDay: WeekStartDay;
   archiveViewMode: ArchiveViewMode;

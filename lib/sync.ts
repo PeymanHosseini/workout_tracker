@@ -7,8 +7,22 @@ import {
   toISODate,
   toNum,
 } from './calc';
-import { DAYS_BY_JS_INDEX, DEFAULT_GOAL, DEFAULT_WEEK_START } from './constants';
-import type { ArchivedWeek, ArchiveViewMode, DayRow, StoredData, WeekStartDay } from './types';
+import {
+  DAYS_BY_JS_INDEX,
+  DEFAULT_GOAL,
+  DEFAULT_LANGUAGE,
+  DEFAULT_THEME,
+  DEFAULT_WEEK_START,
+} from './constants';
+import type {
+  ArchivedWeek,
+  ArchiveViewMode,
+  DayRow,
+  Language,
+  StoredData,
+  ThemeMode,
+  WeekStartDay,
+} from './types';
 import type { TrackerSnapshot } from './storage';
 
 /** One tracked day, as stored. NULL (here: null) means "not tracked" — never 0. */
@@ -34,6 +48,8 @@ export type ArchivedWeekRow = {
 export type ProfileRow = {
   goal_target_weight: number | null;
   goal_weekly_rate: number | null;
+  theme: string;
+  language: string;
   week_start_day: string;
   archive_view_mode: string;
   live_week_start: string | null;
@@ -123,6 +139,8 @@ export function snapshotToRows(snapshot: TrackerSnapshot): {
     profile: {
       goal_target_weight: toNum(snapshot.goal.targetWeight),
       goal_weekly_rate: toNum(snapshot.goal.weeklyRate),
+      theme: snapshot.theme,
+      language: snapshot.language,
       week_start_day: snapshot.weekStartDay,
       archive_view_mode: snapshot.archiveViewMode,
       live_week_start: snapshot.week.find((row) => row.date)?.date ?? null,
@@ -180,6 +198,8 @@ export function rowsToSnapshot({
       targetWeight: num(profile?.goal_target_weight ?? null),
       weeklyRate: num(profile?.goal_weekly_rate ?? null) || DEFAULT_GOAL.weeklyRate,
     },
+    theme: (profile?.theme as ThemeMode) ?? DEFAULT_THEME,
+    language: (profile?.language as Language) ?? DEFAULT_LANGUAGE,
     lastBackupAt: profile?.last_backup_at ?? undefined,
     weekStartDay,
     archiveViewMode: (profile?.archive_view_mode as ArchiveViewMode) ?? 'weekly',

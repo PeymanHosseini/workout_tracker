@@ -9,6 +9,11 @@ export type WeekStartDay =
 
 export type ArchiveViewMode = 'weekly' | 'monthly';
 
+/** 'system' follows the device setting. */
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+export type Language = 'en' | 'de' | 'es';
+
 export type DayRow = {
   day: WeekStartDay;
   date: string;
@@ -93,6 +98,8 @@ export type TdeeEstimate = {
 
 export type StoredData = {
   goal?: Goal;
+  theme?: ThemeMode;
+  language?: Language;
   /** ISO timestamp of the last full export, for the backup reminder. */
   lastBackupAt?: string;
   weekStartDay?: WeekStartDay;
@@ -102,6 +109,9 @@ export type StoredData = {
 };
 
 export type Tab = 'week' | 'archive' | 'trends';
+
+/** Settings is reached from the account menu rather than the tab bar. */
+export type Screen = Tab | 'settings';
 
 export type WeekSummary = {
   burn: number | null;

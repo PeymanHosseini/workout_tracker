@@ -1,4 +1,11 @@
-import { ALL_DAYS, DAYS_BY_JS_INDEX, DEFAULT_GOAL, KCAL_PER_KG } from './constants';
+import {
+  ALL_DAYS,
+  DAYS_BY_JS_INDEX,
+  DEFAULT_GOAL,
+  DEFAULT_LANGUAGE,
+  DEFAULT_THEME,
+  KCAL_PER_KG,
+} from './constants';
 import type {
   ArchivedWeek,
   Goal,
@@ -6,9 +13,11 @@ import type {
   TdeeEstimate,
   ArchiveViewMode,
   DayPatch,
+  Language,
   DayRow,
   DisplayPeriod,
   StoredData,
+  ThemeMode,
   WeekStartDay,
   WeekSummary,
 } from './types';
@@ -595,8 +604,12 @@ export function parseStoredData(raw: unknown): StoredData | null {
       : undefined;
 
   const lastBackupAt = typeof r.lastBackupAt === 'string' ? r.lastBackupAt : undefined;
+  const theme: ThemeMode =
+    r.theme === 'light' || r.theme === 'dark' || r.theme === 'system' ? r.theme : DEFAULT_THEME;
+  const language: Language =
+    r.language === 'en' || r.language === 'de' || r.language === 'es' ? r.language : DEFAULT_LANGUAGE;
 
-  return { goal, lastBackupAt, weekStartDay, archiveViewMode, week, history };
+  return { goal, theme, language, lastBackupAt, weekStartDay, archiveViewMode, week, history };
 }
 
 /** True when the row holds at least one logged value (a date alone doesn't count). */

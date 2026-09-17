@@ -1,4 +1,4 @@
-import type { DayRow, Goal, WeekStartDay } from './types';
+import type { DayRow, Goal, Language, ThemeMode, WeekStartDay } from './types';
 
 export const STORAGE_KEY = 'cut-tracker-v5';
 
@@ -17,6 +17,17 @@ export const ALL_DAYS: WeekStartDay[] = [
 ];
 
 export const DEFAULT_GOAL: Goal = { targetWeight: '', weeklyRate: '0.5' };
+
+export const DEFAULT_THEME: ThemeMode = 'system';
+export const DEFAULT_LANGUAGE: Language = 'en';
+
+export const THEMES: ThemeMode[] = ['system', 'light', 'dark'];
+
+export const LANGUAGES: Array<{ code: Language; label: string }> = [
+  { code: 'en', label: 'English' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'es', label: 'Español' },
+];
 
 export const DEFAULT_WEEK_START: WeekStartDay = 'Monday';
 
