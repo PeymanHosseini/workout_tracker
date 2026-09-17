@@ -209,6 +209,12 @@ export function WeekTab({
         </div>
       ) : (
         <>
+          {todayIndex < 0 && today !== '' && (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-400">
+              Today ({fmtDate(today)}) isn&apos;t in this week — archive the week to roll onto the current one.
+            </div>
+          )}
+
           {todayIndex >= 0 && (
             <div className="rounded-xl border border-blue-900/60 bg-zinc-900 p-5">
               <div className="mb-4 flex items-center justify-between">
