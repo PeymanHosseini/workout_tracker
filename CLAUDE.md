@@ -12,6 +12,26 @@ npm run lint     # next lint (ESLint not yet configured — will prompt)
 npx tsc --noEmit # typecheck only
 ```
 
+### Local Supabase (auth + Postgres)
+
+```bash
+npx supabase start          # local stack: db 54322, API 54321, mail UI 54324
+npx supabase status         # URLs + anon key
+npx supabase db reset       # re-apply supabase/migrations from scratch
+npx supabase stop
+```
+
+`studio`, `storage` and `analytics` are disabled in `supabase/config.toml` — they failed their
+health checks locally and nothing here uses them. Inspect data with
+`psql postgresql://postgres:postgres@127.0.0.1:54322/postgres`; read sign-in emails at
+http://127.0.0.1:54324.
+
+Env lives in `.env.local` (gitignored):
+`NEXT_PUBLIC_SUPABASE_URL` (browser → `127.0.0.1:54321`),
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_INTERNAL_URL`
+(server inside Docker → `host.docker.internal:54321`). The two URLs differ because the browser and
+the app container reach Supabase over different hosts.
+
 ### Docker (dev)
 
 ```bash
@@ -21,7 +41,13 @@ docker compose down            # stop
 ```
 
 `docker-compose.yml` live-mounts the repo into the container and keeps `node_modules` in an
-anonymous volume, so source edits hot-reload. Rebuild (`--build`) only when `package.json` changes.
+anonymous volume, so source edits hot-reload. When `package.json` changes, rebuild **and** renew
+the volume — otherwise the container keeps the old `node_modules` and new packages are "module not
+found":
+
+```bash
+docker compose up --build -d --renew-anon-volumes
+```
 
 ## Architecture
 
@@ -36,8 +62,13 @@ components/
   ArchiveTab.tsx          → archived weeks/months list, editable days, compare table
   TrendsTab.tsx           → trend KPIs (incl. estimated TDEE, streak) + charts
   ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
+  LoginForm.tsx           → email one-time-code sign-in
 lib/
   types.ts               → all shared types
+  storage.ts             → TrackerStore interface + localStore (the persistence boundary)
+  sync.ts                → pure snapshot ⇄ database-row mapping
+  supabase-store.ts      → TrackerStore backed by Postgres (per-user rows)
+  supabase/              → browser + server clients
   constants.ts           → STORAGE_KEY, day/field/color constants, KCAL_PER_KG
   calc.ts                → ALL pure logic (summaries, archiving, migration, chart data)
 ```
@@ -66,6 +97,17 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   history }`) is written to `localStorage` under `STORAGE_KEY` (`cut-tracker-v5`), debounced
   ~400ms. **Keep the key** — bumping it orphans real data. New fields must be optional and
   back-filled in `parseStoredData`.
+
+## Auth & data (multi-user)
+
+- Sign-in is **email one-time code / magic link** — no passwords stored. Sessions live in httpOnly
+  cookies via `@supabase/ssr`; never put a token in `localStorage`.
+- `middleware.ts` redirects signed-out visitors to `/login`, but **RLS is the real protection**:
+  every table has `user_id = auth.uid()` policies, so a query missing a `where` cannot leak data.
+- Schema (`supabase/migrations/`): `entries` is one row per user per day (a NULL column = not
+  tracked, never 0), `archived_weeks` holds week boundaries only, `profiles` holds goal + settings.
+  Averages are **always recomputed** by `lib/calc.ts` — never read back from storage.
+- The `service_role` key must never appear in client code or the repo.
 
 ## Invariants — do not break these
 

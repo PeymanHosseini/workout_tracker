@@ -48,7 +48,14 @@ const menuItemClass =
 
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-400' : 'text-red-400');
 
-export function TrackerApp({ store = localStore }: { store?: TrackerStore } = {}) {
+export function TrackerApp({
+  store = localStore,
+  account,
+}: {
+  store?: TrackerStore;
+  /** Present when signed in; absent for the local-only build. */
+  account?: { email: string; onSignOut: () => void };
+} = {}) {
   const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(DEFAULT_WEEK_START);
   const [archiveViewMode, setArchiveViewMode] = useState<ArchiveViewMode>('weekly');
   const [week, setWeek] = useState<DayRow[]>(() => currentWeekRows(DEFAULT_WEEK_START));
@@ -63,6 +70,8 @@ export function TrackerApp({ store = localStore }: { store?: TrackerStore } = {}
 
   const menuRef = useRef<HTMLDivElement | null>(null);
   const hasLoaded = useRef(false);
+  // If the first read fails we must not save: an empty snapshot would wipe stored data.
+  const loadFailed = useRef(false);
   const toastTimer = useRef<number | null>(null);
   const saveTimer = useRef<number | null>(null);
 
@@ -83,7 +92,8 @@ export function TrackerApp({ store = localStore }: { store?: TrackerStore } = {}
         setHistory(sortHistoryByDate(parsed.history ?? []));
       })
       .catch(() => {
-        // Unreadable store — start fresh rather than block the app.
+        loadFailed.current = true;
+        showToast("Couldn't load your data — changes won't be saved.");
       })
       .finally(() => {
         hasLoaded.current = true;
@@ -96,12 +106,12 @@ export function TrackerApp({ store = localStore }: { store?: TrackerStore } = {}
 
   // Persist (debounced, and never throws on quota / private mode / a failed request).
   useEffect(() => {
-    if (!hasLoaded.current) return;
+    if (!hasLoaded.current || loadFailed.current) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       store
         .save({ goal, lastBackupAt, weekStartDay, archiveViewMode, week, history })
-        .catch(() => showToast('Could not save — storage may be full.'));
+        .catch(() => showToast('Could not save your last change.'));
     }, 400);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -382,6 +392,17 @@ export function TrackerApp({ store = localStore }: { store?: TrackerStore } = {}
                       </button>
                     ))}
                   </div>
+
+                  {account && (
+                    <div className="mb-2 border-t border-zinc-800 pt-2">
+                      <p className="truncate px-2 text-xs text-zinc-500" title={account.email}>
+                        {account.email}
+                      </p>
+                      <button type="button" onClick={account.onSignOut} className={menuItemClass}>
+                        Sign out
+                      </button>
+                    </div>
+                  )}
 
                   <div className="space-y-0.5 border-t border-zinc-800 pt-2">
                     <button type="button" onClick={exportBackup} className={menuItemClass}>
