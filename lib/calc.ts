@@ -94,10 +94,10 @@ export function fmtDate(d: string): string {
   return `${parseInt(day, 10)}/${parseInt(m, 10)}/${y.slice(2)}`;
 }
 
-export function monthLabelFromDate(date: string): string {
-  if (!date) return 'Unknown month';
+export function monthLabelFromDate(date: string, locale = 'en-GB'): string {
+  if (!date) return '—';
   const dt = new Date(`${date}T12:00:00`);
-  return dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  return dt.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 }
 
 export function uid(): string {
@@ -309,7 +309,7 @@ export function groupWeeksByMonth(
   return out;
 }
 
-export function buildMonthlyPeriods(history: ArchivedWeek[]): DisplayPeriod[] {
+export function buildMonthlyPeriods(history: ArchivedWeek[], locale = 'en-GB'): DisplayPeriod[] {
   const dayMap = new Map<string, { row: DayRow; archivedAt: string; sourceId: string }>();
 
   for (const week of history) {
@@ -341,7 +341,7 @@ export function buildMonthlyPeriods(history: ArchivedWeek[]): DisplayPeriod[] {
     return {
       id: `month-${monthKey}`,
       mode: 'monthly',
-      label: monthLabelFromDate(start),
+      label: monthLabelFromDate(start, locale),
       subLabel: `${fmtDate(start)} – ${fmtDate(end)}`,
       periodStart: start,
       periodEnd: end,

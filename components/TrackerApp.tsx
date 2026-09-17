@@ -38,6 +38,8 @@ import {
 import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
 import { applyTheme } from '../lib/theme';
+import { I18nProvider, useT } from '../lib/i18n-context';
+import { LOCALES } from '../lib/i18n';
 import type {
   ArchivedWeek,
   ArchiveViewMode,
@@ -62,23 +64,40 @@ const menuItemClass =
 
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400');
 
-export function TrackerApp({
+export function TrackerApp(props: {
+  store?: TrackerStore;
+  account?: { email: string; onSignOut: () => void };
+  syncStatus?: SyncStatus;
+} = {}) {
+  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+  return (
+    <I18nProvider language={language}>
+      <TrackerAppInner {...props} language={language} onLanguageChange={setLanguage} />
+    </I18nProvider>
+  );
+}
+
+function TrackerAppInner({
   store = localStore,
   account,
   syncStatus,
+  language,
+  onLanguageChange,
 }: {
+  language: Language;
+  onLanguageChange: (language: Language) => void;
   store?: TrackerStore;
   /** Present when signed in; absent for the local-only build. */
   account?: { email: string; onSignOut: () => void };
   syncStatus?: SyncStatus;
-} = {}) {
+}) {
+  const { t } = useT();
   const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(DEFAULT_WEEK_START);
   const [archiveViewMode, setArchiveViewMode] = useState<ArchiveViewMode>('weekly');
   const [week, setWeek] = useState<DayRow[]>(() => currentWeekRows(DEFAULT_WEEK_START));
   const [history, setHistory] = useState<ArchivedWeek[]>([]);
   const [goal, setGoal] = useState<Goal>(DEFAULT_GOAL);
   const [theme, setTheme] = useState<ThemeMode>(DEFAULT_THEME);
-  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
   const [lastBackupAt, setLastBackupAt] = useState<string | undefined>(undefined);
   const [screen, setScreen] = useState<Screen>('week');
   const [openPeriods, setOpenPeriods] = useState<Set<string>>(new Set());
@@ -106,14 +125,14 @@ export function TrackerApp({
         setArchiveViewMode(parsed.archiveViewMode ?? 'weekly');
         setGoal(parsed.goal ?? DEFAULT_GOAL);
         setTheme(parsed.theme ?? DEFAULT_THEME);
-        setLanguage(parsed.language ?? DEFAULT_LANGUAGE);
+        onLanguageChange(parsed.language ?? DEFAULT_LANGUAGE);
         setLastBackupAt(parsed.lastBackupAt);
         setWeek(parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay));
         setHistory(sortHistoryByDate(parsed.history ?? []));
       })
       .catch(() => {
         loadFailed.current = true;
-        showToast("Couldn't load your data — changes won't be saved.");
+        showToast(t('toast.loadFailed'));
       })
       .finally(() => {
         hasLoaded.current = true;
@@ -122,7 +141,7 @@ export function TrackerApp({
     return () => {
       cancelled = true;
     };
-  }, [store]);
+  }, [store, onLanguageChange]);
 
   // Persist (debounced, and never throws on quota / private mode / a failed request).
   useEffect(() => {
@@ -131,7 +150,7 @@ export function TrackerApp({
     saveTimer.current = window.setTimeout(() => {
       store
         .save({ goal, theme, language, lastBackupAt, weekStartDay, archiveViewMode, week, history })
-        .catch(() => showToast('Could not save your last change.'));
+        .catch(() => showToast(t('toast.saveFailed')));
     }, 400);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -167,12 +186,12 @@ export function TrackerApp({
   function handleWeekStartChange(nextStartDay: WeekStartDay) {
     setWeekStartDay(nextStartDay);
     setWeek((prev) => changeWeekStartDay(prev, nextStartDay));
-    showToast(`Week now starts on ${nextStartDay}.`);
+    showToast(t('toast.startDay', { day: t(`day.${nextStartDay}`) }));
   }
 
   // ----- derived data -----
   const weeklyPeriods = useMemo(() => buildWeeklyPeriods(history), [history]);
-  const monthlyPeriods = useMemo(() => buildMonthlyPeriods(history), [history]);
+  const monthlyPeriods = useMemo(() => buildMonthlyPeriods(history, LOCALES[language]), [history, language]);
   const displayPeriods = archiveViewMode === 'weekly' ? weeklyPeriods : monthlyPeriods;
   const monthWeeks = useMemo(() => groupWeeksByMonth(weeklyPeriods, monthlyPeriods), [weeklyPeriods, monthlyPeriods]);
 
@@ -180,9 +199,9 @@ export function TrackerApp({
 
   const weekRangeLabel = useMemo(() => {
     const dates = week.map((r) => r.date).filter(Boolean);
-    if (!dates.length) return `Week starts on ${weekStartDay}`;
+    if (!dates.length) return t('week.startsOn', { day: t(`day.${weekStartDay}`) });
     return `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}`;
-  }, [week, weekStartDay]);
+  }, [week, weekStartDay, t]);
 
   const dailyRows = useMemo(() => collectDailyRowsWithLive(history, week), [history, week]);
 
@@ -262,7 +281,7 @@ export function TrackerApp({
 
   function archiveWeek() {
     if (!week.some(rowHasData)) {
-      showToast('Add some data before archiving.');
+      showToast(t('toast.needData'));
       return;
     }
 
@@ -282,33 +301,33 @@ export function TrackerApp({
       });
     }
     setWeek(fresh);
-    showToast('Archived. Next week started.');
+    showToast(t('toast.archived'));
   }
 
   function resetWeek() {
-    if (!window.confirm('Reset current week? All unsaved data will be lost.')) return;
+    if (!window.confirm(t('confirm.resetWeek'))) return;
     setWeek(currentWeekRows(weekStartDay));
     setMenuOpen(false);
-    showToast('Week reset to this week.');
+    showToast(t('toast.weekReset'));
   }
 
   function deleteArchivedWeek(id: string) {
-    if (!window.confirm('Delete this archived week?')) return;
+    if (!window.confirm(t('confirm.deleteWeek'))) return;
     setHistory((prev) => prev.filter((w) => w.id !== id));
     if (compareIds?.includes(id)) setCompareIds(null);
-    showToast('Week removed from archive.');
+    showToast(t('toast.weekRemoved'));
   }
 
   function updateArchivedDayValues(weekId: string, dayIndex: number, patch: DayPatch) {
     setHistory((prev) => updateArchivedDay(prev, weekId, dayIndex, patch));
-    showToast('Day updated.');
+    showToast(t('toast.dayUpdated'));
   }
 
   function clearArchive() {
-    if (!window.confirm('Clear entire archive?')) return;
+    if (!window.confirm(t('confirm.clearArchive'))) return;
     setHistory([]);
     setCompareIds(null);
-    showToast('Archive cleared.');
+    showToast(t('toast.archiveCleared'));
   }
 
   function download(filename: string, payload: unknown) {
@@ -333,12 +352,12 @@ export function TrackerApp({
     });
     setLastBackupAt(new Date().toISOString());
     setMenuOpen(false);
-    showToast('Full backup exported.');
+    showToast(t('toast.backupExported'));
   }
 
   function exportArchiveOnly() {
     download(`cut-tracker-archive-${toISODate(new Date())}.json`, { history });
-    showToast('Archive exported.');
+    showToast(t('toast.archiveExported'));
   }
 
   function importBackup(e: React.ChangeEvent<HTMLInputElement>) {
@@ -349,7 +368,7 @@ export function TrackerApp({
     reader.onload = (ev) => {
       const parsed = parseStoredData(safeParse(ev.target?.result));
       if (!parsed) {
-        showToast('Not a valid Cut Tracker backup.');
+        showToast(t('toast.importBad'));
         return;
       }
 
@@ -364,9 +383,9 @@ export function TrackerApp({
 
       setOpenPeriods(new Set());
       setCompareIds(null);
-      showToast(`Imported ${importedHistory.length} week(s) and merged archive.`);
+      showToast(t('toast.imported', { count: importedHistory.length }));
     };
-    reader.onerror = () => showToast('Could not read that file.');
+    reader.onerror = () => showToast(t('toast.importRead'));
     reader.readAsText(file);
     e.target.value = '';
   }
@@ -396,40 +415,40 @@ export function TrackerApp({
       <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur">
         <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-4">
-            <span className="text-base font-bold tracking-tight">Cut Tracker</span>
+            <span className="text-base font-bold tracking-tight">{t('app.name')}</span>
             {syncStatus && syncStatus !== 'synced' && (
               <span
                 title={
                   syncStatus === 'offline'
-                    ? 'Saved on this device — will sync when you’re back online'
-                    : 'Saving…'
+                    ? t('sync.offlineHint')
+                    : t('sync.saving')
                 }
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   syncStatus === 'offline' ? 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
-                {syncStatus === 'offline' ? 'Offline' : 'Saving…'}
+                {syncStatus === 'offline' ? t('sync.offline') : t('sync.saving')}
               </span>
             )}
             <nav className="flex gap-1">
-              {(['week', 'archive', 'trends'] as Tab[]).map((t) => (
-                <button key={t} onClick={() => setScreen(t)} className={tabClass(t)}>
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
+              {(['week', 'archive', 'trends'] as Tab[]).map((tab) => (
+                <button key={tab} onClick={() => setScreen(tab)} className={tabClass(tab)}>
+                  {t(`nav.${tab}`)}
                 </button>
               ))}
             </nav>
           </div>
 
           <div className="flex items-center gap-2">
-            <Btn size="sm" variant="primary" onClick={archiveWeek} title="Archive this week and start the next one">
-              Archive Week
+            <Btn size="sm" variant="primary" onClick={archiveWeek} title={t('action.archiveWeekHint')}>
+              {t('action.archiveWeek')}
             </Btn>
 
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
-                title={account?.email ?? 'Account and settings'}
+                title={account?.email ?? t('nav.account')}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold uppercase text-zinc-800 dark:text-zinc-200 transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-700"
               >
                 {account?.email?.[0] ?? '?'}
@@ -452,11 +471,11 @@ export function TrackerApp({
                       }}
                       className={menuItemClass}
                     >
-                      Settings
+                      {t('nav.settings')}
                     </button>
                     {account && (
                       <button type="button" onClick={account.onSignOut} className={menuItemClass}>
-                        Sign out
+                        {t('nav.signOut')}
                       </button>
                     )}
                   </div>
@@ -505,12 +524,14 @@ export function TrackerApp({
             email={account?.email}
             weekStartDay={weekStartDay}
             theme={theme}
+            language={language}
             archiveViewMode={archiveViewMode}
             historyLength={history.length}
             backupAgeDays={backupAgeDays}
             onWeekStartChange={handleWeekStartChange}
             onArchiveViewModeChange={changeViewMode}
             onThemeChange={setTheme}
+            onLanguageChange={onLanguageChange}
             onSignOut={account?.onSignOut}
             onExport={exportBackup}
             onImport={importBackup}

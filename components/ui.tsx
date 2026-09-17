@@ -1,4 +1,5 @@
 import React from 'react';
+import { useT } from '../lib/i18n-context';
 
 export function KpiCard({
   label,
@@ -83,15 +84,14 @@ export function Toast({ message, visible }: { message: string; visible: boolean 
 
 /** Nudge shown when the only copy of the data is getting old. */
 export function BackupNotice({ days, onExport }: { days: number | null; onExport: () => void }) {
+  const { t } = useT();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-4 py-3">
       <p className="text-sm text-amber-800 dark:text-amber-200/90">
-        {days === null
-          ? 'Your data lives only in this browser and has never been backed up.'
-          : `Last backup was ${days} days ago — this browser holds the only copy.`}
+        {days === null ? t('backup.never') : t('backup.stale', { days })}
       </p>
       <Btn size="sm" onClick={onExport}>
-        Export backup
+        {t('backup.action')}
       </Btn>
     </div>
   );

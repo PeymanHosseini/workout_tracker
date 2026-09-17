@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../lib/supabase/client';
+import { browserLanguage } from '../lib/i18n-context';
+import { translator } from '../lib/i18n';
 import { Btn } from './ui';
 
 const inputClass =
@@ -14,6 +16,9 @@ const inputClass =
  */
 export function LoginForm() {
   const router = useRouter();
+  // No profile exists before sign-in, so follow the browser's language.
+  const [t, setT] = useState(() => translator('en'));
+  useEffect(() => setT(() => translator(browserLanguage())), []);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
@@ -59,14 +64,14 @@ export function LoginForm() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <h1 className="text-2xl font-bold">Cut Tracker</h1>
+      <h1 className="text-2xl font-bold">{t('app.name')}</h1>
       <p className="mt-1 text-sm text-zinc-500">
-        {sent ? `A sign-in code was sent to ${email}.` : 'Sign in with your email to reach your data.'}
+        {sent ? t('login.sent', { email }) : t('login.tagline')}
       </p>
 
       {sent && process.env.NODE_ENV === 'development' && (
         <p className="mt-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400">
-          Local development sends no real email. Read the code at{' '}
+          {t('login.devNotice')}{' '}
           <a
             href="http://127.0.0.1:54324"
             target="_blank"
@@ -81,7 +86,7 @@ export function LoginForm() {
 
       <form onSubmit={sent ? verify : sendCode} className="mt-6 space-y-3">
         <label className="block">
-          <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">Email</span>
+          <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{t('login.email')}</span>
           <input
             type="email"
             required
@@ -96,7 +101,7 @@ export function LoginForm() {
 
         {sent && (
           <label className="block">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">Six-digit code</span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{t('login.code')}</span>
             <input
               type="text"
               inputMode="numeric"
@@ -113,7 +118,7 @@ export function LoginForm() {
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <Btn type="submit" variant="primary" disabled={busy} className="w-full justify-center">
-          {busy ? 'Working…' : sent ? 'Sign in' : 'Email me a code'}
+          {busy ? t('login.working') : sent ? t('login.signIn') : t('login.send')}
         </Btn>
 
         {sent && (
@@ -126,7 +131,7 @@ export function LoginForm() {
             }}
             className="w-full text-center text-xs text-zinc-500 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
           >
-            Use a different email
+            {t('login.otherEmail')}
           </button>
         )}
       </form>

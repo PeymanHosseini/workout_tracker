@@ -63,9 +63,13 @@ components/
   TrendsTab.tsx           → trend KPIs (incl. estimated TDEE, streak) + charts
   ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
   LoginForm.tsx           → email one-time-code sign-in
+  SettingsTab.tsx         → account, appearance, language, week start, data, danger zone
 lib/
   types.ts               → all shared types
   storage.ts             → TrackerStore interface + localStore (the persistence boundary)
+  i18n.ts                → en/de/es dictionaries (English is the source of truth)
+  i18n-context.tsx       → I18nProvider + useT()
+  theme.ts               → light/dark/system application
   offline-store.ts       → wraps a store with a local cache + retry, so the app works offline
   sync.ts                → pure snapshot ⇄ database-row mapping
   supabase-store.ts      → TrackerStore backed by Postgres (per-user rows)
@@ -120,6 +124,15 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   With no baseline (offline start) it re-reads first, and **withholds deletes**: this copy can't
   tell "deleted here" from "added on another device", and losing a day is worse than keeping a
   stale one.
+
+## UI conventions
+
+- **Every user-facing string goes through `useT()`** — never inline English in a component.
+  Add the key to `en` in `lib/i18n.ts` first; TypeScript then forces `de` and `es` to define it.
+- **Colours always come in pairs**: a light value plus a `dark:` variant. Chart colours read CSS
+  variables (`--chart-grid`, `--tooltip-bg`, …) defined in `globals.css`, so Recharts follows too.
+- Anything derived from "now", and any `window`/`localStorage` access, must happen after mount —
+  the signed-in page is server-rendered, where neither exists.
 
 ## Invariants — do not break these
 

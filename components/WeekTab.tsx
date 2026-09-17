@@ -12,6 +12,8 @@ import {
 import { CHART_COLORS, NUMERIC_FIELDS, TOOLTIP_STYLE } from '../lib/constants';
 import { fmt, fmtDate, rowHasValues, todayISO, toNum } from '../lib/calc';
 import type { DayRow, WeekSummary } from '../lib/types';
+import { useT } from '../lib/i18n-context';
+import type { Translate } from '../lib/i18n';
 import { KpiCard } from './ui';
 
 const inputClass =
@@ -26,16 +28,15 @@ type EntryField = (typeof NUMERIC_FIELDS)[number] | 'weight';
 const CALORIE_FIELDS = NUMERIC_FIELDS.filter((f) => f === 'burn' || f === 'eat');
 const MACRO_FIELDS = NUMERIC_FIELDS.filter((f) => f !== 'burn' && f !== 'eat');
 
-const FIELD_LABELS: Record<EntryField, string> = {
-  burn: 'Burn kcal',
-  eat: 'Eat kcal',
-  carb: 'Carbs g',
-  fat: 'Fat g',
-  protein: 'Protein g',
-  weight: 'Weight kg',
-};
+const fieldLabel = (t: Translate, field: EntryField) => t(`field.${field}`);
 
-const TABLE_HEADERS = ['Day', 'Date', ...NUMERIC_FIELDS.map((f) => FIELD_LABELS[f]), 'Deficit', 'Weight kg'];
+const tableHeaders = (t: Translate) => [
+  t('field.day'),
+  t('field.date'),
+  ...NUMERIC_FIELDS.map((f) => fieldLabel(t, f)),
+  t('field.deficit'),
+  t('field.weight'),
+];
 
 function deficitOf(row: DayRow): number | null {
   const burn = toNum(row.burn);
@@ -55,12 +56,13 @@ function DayFields({
   size: 'sm' | 'lg';
   onUpdateRow: (index: number, field: keyof DayRow, value: string) => void;
 }) {
+  const { t } = useT();
   // Weigh-ins are occasional, so the field stays out of the way until asked for.
   const [showWeight, setShowWeight] = useState(row.weight !== '');
 
   const field = (name: EntryField) => (
     <label key={name} className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{FIELD_LABELS[name]}</span>
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{fieldLabel(t, name)}</span>
       <input
         type="number"
         inputMode="decimal"
@@ -89,7 +91,7 @@ function DayFields({
                 onClick={() => setShowWeight(false)}
                 className="pb-2 text-xs text-zinc-500 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
               >
-                Cancel
+                {t('week.cancel')}
               </button>
             </div>
           )}
@@ -100,7 +102,7 @@ function DayFields({
           onClick={() => setShowWeight(true)}
           className="rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400 transition-colors hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-800 dark:hover:text-zinc-200"
         >
-          + Add weigh-in
+          {t('week.addWeighIn')}
         </button>
       )}
     </div>
@@ -120,6 +122,7 @@ export function WeekTab({
   defColor: (v: number | null) => string;
   onUpdateRow: (index: number, field: keyof DayRow, value: string) => void;
 }) {
+  const { t } = useT();
   // Resolved after mount: server and browser can sit in different timezones.
   const [today, setToday] = useState('');
   const [openDay, setOpenDay] = useState<number | null>(null);
@@ -134,51 +137,52 @@ export function WeekTab({
   const dailyChartData = useMemo(
     () =>
       week.map((row) => ({
-        day: row.day.slice(0, 3),
+        day: t(`day.${row.day}`).slice(0, 3),
         Burn: toNum(row.burn),
         Eat: toNum(row.eat),
         Deficit: deficitOf(row),
       })),
-    [week],
+    [week, t],
   );
 
   const macroChartData = useMemo(
     () =>
       week.map((row) => ({
-        day: row.day.slice(0, 3),
+        day: t(`day.${row.day}`).slice(0, 3),
         Carbs: toNum(row.carb),
         Fat: toNum(row.fat),
         Protein: toNum(row.protein),
       })),
-    [week],
+    [week, t],
   );
 
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Current Week</h1>
+          <h1 className="text-xl font-bold">{t('week.title')}</h1>
           <p className="mt-0.5 text-sm text-zinc-500">{weekRangeLabel}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-600 dark:text-zinc-400">
-            Logged <span className="font-semibold text-zinc-800 dark:text-zinc-200">{loggedDays}</span>/7 days
+            {t('week.logged')} <span className="font-semibold text-zinc-800 dark:text-zinc-200">{loggedDays}</span>
+            {t('week.loggedOf')}
           </span>
           <button
             type="button"
             onClick={() => setShowTable((prev) => !prev)}
             className="hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-600 dark:text-zinc-400 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 sm:block"
           >
-            {showTable ? 'Day view' : 'Table view'}
+            {showTable ? t('week.dayView') : t('week.tableView')}
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <KpiCard label="Avg Burn" value={fmt(summary.burn)} unit="kcal" />
-        <KpiCard label="Avg Eat" value={fmt(summary.eat)} unit="kcal" />
-        <KpiCard label="Avg Deficit" value={fmt(summary.deficit)} unit="kcal" color={defColor(summary.deficit)} />
-        <KpiCard label="Avg Weight" value={fmt(summary.weight, 1)} unit="kg" />
+        <KpiCard label={t('kpi.avgBurn')} value={fmt(summary.burn)} unit="kcal" />
+        <KpiCard label={t('kpi.avgEat')} value={fmt(summary.eat)} unit="kcal" />
+        <KpiCard label={t('kpi.avgDeficit')} value={fmt(summary.deficit)} unit="kcal" color={defColor(summary.deficit)} />
+        <KpiCard label={t('kpi.avgWeight')} value={fmt(summary.weight, 1)} unit="kg" />
       </div>
 
       {showTable ? (
@@ -187,7 +191,7 @@ export function WeekTab({
           <table className="w-full border-collapse text-sm" style={{ minWidth: 860 }}>
             <thead>
               <tr className="bg-white dark:bg-zinc-900 text-xs uppercase tracking-widest text-zinc-500">
-                {TABLE_HEADERS.map((h) => (
+                {tableHeaders(t).map((h) => (
                   <th key={h} className="px-3 py-3 text-left font-semibold">
                     {h}
                   </th>
@@ -197,7 +201,7 @@ export function WeekTab({
             <tbody>
               {week.map((row, i) => (
                 <tr key={row.day} className="border-t border-zinc-200 dark:border-zinc-800 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60">
-                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-zinc-700 dark:text-zinc-300">{row.day}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-zinc-700 dark:text-zinc-300">{t(`day.${row.day}`)}</td>
                   <td className="px-3 py-2">
                     <input
                       type="date"
@@ -243,7 +247,7 @@ export function WeekTab({
         <>
           {todayIndex < 0 && today !== '' && (
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">
-              Today ({fmtDate(today)}) isn&apos;t in this week — archive the week to roll onto the current one.
+              {t('week.notInWeek', { date: fmtDate(today) })}
             </div>
           )}
 
@@ -251,9 +255,11 @@ export function WeekTab({
             <div className="rounded-xl border border-blue-300 dark:border-blue-900/60 bg-white dark:bg-zinc-900 p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">Today</p>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">
+                    {t('week.today')}
+                  </p>
                   <p className="text-lg font-bold">
-                    {week[todayIndex].day}{' '}
+                    {t(`day.${week[todayIndex].day}`)}{' '}
                     <span className="text-sm font-normal text-zinc-500">{fmtDate(week[todayIndex].date)}</span>
                   </p>
                 </div>
@@ -261,7 +267,7 @@ export function WeekTab({
                   <p className={`text-2xl font-bold tabular-nums ${defColor(deficitOf(week[todayIndex]))}`}>
                     {fmt(deficitOf(week[todayIndex]))}
                   </p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-600">deficit kcal</p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-600">{t('week.deficitKcal')}</p>
                 </div>
               </div>
               <DayFields row={week[todayIndex]} index={todayIndex} size="lg" onUpdateRow={onUpdateRow} />
@@ -288,7 +294,7 @@ export function WeekTab({
                         aria-hidden
                         className={`h-1.5 w-1.5 rounded-full ${logged ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-700'}`}
                       />
-                      <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{row.day}</span>
+                      <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t(`day.${row.day}`)}</span>
                       <span className="text-xs text-zinc-500 dark:text-zinc-600">{fmtDate(row.date)}</span>
                     </span>
                     <span className="flex items-center gap-4">
@@ -323,7 +329,7 @@ export function WeekTab({
           onClick={() => setShowCharts((prev) => !prev)}
           className="flex w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
         >
-          <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Macros &amp; charts</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">{t('week.macrosAndCharts')}</span>
           <svg
             className={`h-4 w-4 text-zinc-500 dark:text-zinc-600 transition-transform ${showCharts ? 'rotate-180' : ''}`}
             viewBox="0 0 24 24"
@@ -338,11 +344,11 @@ export function WeekTab({
         {showCharts && (
           <div className="space-y-4 border-t border-zinc-200 dark:border-zinc-800 p-5">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <KpiCard label="Avg Carbs" value={fmt(summary.carb)} unit="g" />
-              <KpiCard label="Avg Fat" value={fmt(summary.fat)} unit="g" />
-              <KpiCard label="Avg Protein" value={fmt(summary.protein)} unit="g" />
+              <KpiCard label={t('kpi.avgCarbs')} value={fmt(summary.carb)} unit="g" />
+              <KpiCard label={t('kpi.avgFat')} value={fmt(summary.fat)} unit="g" />
+              <KpiCard label={t('kpi.avgProtein')} value={fmt(summary.protein)} unit="g" />
               <KpiCard
-                label="Weekly Deficit"
+                label={t('week.weeklyDeficit')}
                 value={summary.deficit !== null ? fmt(summary.deficit * 7) : '—'}
                 unit="kcal"
                 color={defColor(summary.deficit)}
@@ -351,7 +357,7 @@ export function WeekTab({
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 p-5">
-                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Burn vs Eat</p>
+                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">{t('week.burnVsEat')}</p>
                 <ResponsiveContainer width="100%" height={240}>
                   <BarChart data={dailyChartData} barGap={4}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
@@ -359,14 +365,14 @@ export function WeekTab({
                     <YAxis stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="Burn" fill={CHART_COLORS.burn} radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Eat" fill={CHART_COLORS.eat} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Burn" name={t('kpi.avgBurn')} fill={CHART_COLORS.burn} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Eat" name={t('kpi.eat')} fill={CHART_COLORS.eat} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
 
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 p-5">
-                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Macros</p>
+                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">{t('week.dailyMacros')}</p>
                 <ResponsiveContainer width="100%" height={240}>
                   <BarChart data={macroChartData} barGap={2}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
@@ -374,9 +380,9 @@ export function WeekTab({
                     <YAxis stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="Carbs" fill={CHART_COLORS.carb} radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Fat" fill={CHART_COLORS.fat} radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Protein" fill={CHART_COLORS.protein} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Carbs" name={t('kpi.carbs')} fill={CHART_COLORS.carb} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Fat" name={t('kpi.fat')} fill={CHART_COLORS.fat} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Protein" name={t('kpi.protein')} fill={CHART_COLORS.protein} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
