@@ -61,8 +61,23 @@ export function LoginForm() {
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
       <h1 className="text-2xl font-bold">Cut Tracker</h1>
       <p className="mt-1 text-sm text-zinc-500">
-        {sent ? `We sent a sign-in code to ${email}.` : 'Sign in with your email to reach your data.'}
+        {sent ? `A sign-in code was sent to ${email}.` : 'Sign in with your email to reach your data.'}
       </p>
+
+      {sent && process.env.NODE_ENV === 'development' && (
+        <p className="mt-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-400">
+          Local development sends no real email. Read the code at{' '}
+          <a
+            href="http://127.0.0.1:54324"
+            target="_blank"
+            rel="noreferrer"
+            className="text-blue-400 underline"
+          >
+            127.0.0.1:54324
+          </a>
+          .
+        </p>
+      )}
 
       <form onSubmit={sent ? verify : sendCode} className="mt-6 space-y-3">
         <label className="block">

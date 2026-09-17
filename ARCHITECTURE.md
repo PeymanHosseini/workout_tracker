@@ -197,6 +197,8 @@ select count(*) from auth.users;
 | Changes don't stick after reload | Save failing, or load failed and saving is blocked | Console + `TrackerApp.tsx` load/save effects |
 | Badge stuck on "Offline" | Server unreachable or a write erroring | Network tab; `lib/offline-store.ts` |
 | Empty app after signing in | The store returned nothing | `lib/supabase-store.ts` `load()`, then check rows in psql |
+| Correct code accepted, but bounced back to `/login` | Browser and server disagree on the session cookie name | `lib/supabase/cookie.ts` — one pinned name must be used by all three clients |
+| No sign-in email arrives | Locally none is sent — it's captured, not delivered | http://127.0.0.1:54324 |
 | "row-level security policy" error | Writing a row whose `user_id` isn't you | The policy in `supabase/migrations/` |
 | `JWT issued at future` | Container clock drift (often after the Mac sleeps) | `docker restart supabase_auth_* supabase_rest_*` |
 | "Module not found" after installing a package | Container kept its old `node_modules` volume | `docker compose up --build -d --renew-anon-volumes` |
