@@ -10,6 +10,19 @@ export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type OfflineStore = TrackerStore & { dispose: () => void };
 
 /**
+ * Stand-in for localStorage during server-side rendering, where `window` doesn't exist.
+ * Nothing persists — the browser builds the real store again on hydration.
+ */
+export function memoryKeyValueStore(): KeyValueStore {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => void map.set(key, value),
+    removeItem: (key) => void map.delete(key),
+  };
+}
+
+/**
  * Keeps the app usable without a connection.
  *
  * Every save lands in a local cache first and only then goes to the server, so a dropped

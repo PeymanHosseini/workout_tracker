@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createOfflineStore } from '../lib/offline-store';
+import { createOfflineStore, memoryKeyValueStore } from '../lib/offline-store';
 import type { SyncStatus } from '../lib/offline-store';
 import { createSupabaseStore } from '../lib/supabase-store';
 import { createClient } from '../lib/supabase/client';
@@ -18,7 +18,8 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
     () =>
       createOfflineStore(createSupabaseStore(supabase, userId), {
         cacheKey: `cut-tracker-cache:${userId}`,
-        storage: window.localStorage,
+        // This runs during SSR too, where `window` doesn't exist.
+        storage: typeof window === 'undefined' ? memoryKeyValueStore() : window.localStorage,
         onStatus: setSyncStatus,
       }),
     [supabase, userId],
@@ -28,7 +29,11 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
 
   async function signOut() {
     // Clear the cached copy so the next person on this device can't read it.
-    window.localStorage.removeItem(`cut-tracker-cache:${userId}`);
+    try {
+      window.localStorage.removeItem(`cut-tracker-cache:${userId}`);
+    } catch {
+      // Blocked storage — signing out still proceeds.
+    }
     await supabase.auth.signOut();
     router.replace('/login');
     router.refresh();
