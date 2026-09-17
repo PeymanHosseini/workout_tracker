@@ -388,7 +388,6 @@ export function TrackerApp() {
         {tab === 'week' && (
           <WeekTab
             week={week}
-            weekStartDay={weekStartDay}
             weekRangeLabel={weekRangeLabel}
             summary={summary}
             defColor={defColor}

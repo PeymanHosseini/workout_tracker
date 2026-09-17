@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -10,50 +10,103 @@ import {
   Legend,
 } from 'recharts';
 import { CHART_COLORS, NUMERIC_FIELDS, TOOLTIP_STYLE } from '../lib/constants';
-import { fmt, toNum } from '../lib/calc';
-import type { DayRow, WeekStartDay, WeekSummary } from '../lib/types';
+import { fmt, fmtDate, rowHasValues, todayISO, toNum } from '../lib/calc';
+import type { DayRow, WeekSummary } from '../lib/types';
 import { KpiCard } from './ui';
 
 const inputClass =
   'w-full rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
 
-const FIELD_LABELS: Record<(typeof NUMERIC_FIELDS)[number], string> = {
+const inputClassLg =
+  'w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-lg tabular-nums text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
+
+type EntryField = (typeof NUMERIC_FIELDS)[number] | 'weight';
+
+/** Entry order: calories, then macros, then the scale. */
+const ENTRY_FIELDS: EntryField[] = [...NUMERIC_FIELDS, 'weight'];
+
+const FIELD_LABELS: Record<EntryField, string> = {
   burn: 'Burn kcal',
   eat: 'Eat kcal',
   carb: 'Carbs g',
   fat: 'Fat g',
   protein: 'Protein g',
+  weight: 'Weight kg',
 };
 
 const TABLE_HEADERS = ['Day', 'Date', ...NUMERIC_FIELDS.map((f) => FIELD_LABELS[f]), 'Deficit', 'Weight kg'];
 
+function deficitOf(row: DayRow): number | null {
+  const burn = toNum(row.burn);
+  const eat = toNum(row.eat);
+  return burn !== null && eat !== null ? burn - eat : null;
+}
+
+/** The labelled inputs for one day — used by the today card and by an expanded row. */
+function DayFields({
+  row,
+  index,
+  size,
+  onUpdateRow,
+}: {
+  row: DayRow;
+  index: number;
+  size: 'sm' | 'lg';
+  onUpdateRow: (index: number, field: keyof DayRow, value: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {ENTRY_FIELDS.map((field) => (
+        <label key={field} className="block">
+          <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{FIELD_LABELS[field]}</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step={field === 'weight' ? '0.1' : undefined}
+            value={row[field]}
+            onChange={(e) => onUpdateRow(index, field, e.target.value)}
+            placeholder="—"
+            className={size === 'lg' ? inputClassLg : inputClass}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function WeekTab({
   week,
-  weekStartDay,
   weekRangeLabel,
   summary,
   defColor,
   onUpdateRow,
 }: {
   week: DayRow[];
-  weekStartDay: WeekStartDay;
   weekRangeLabel: string;
   summary: WeekSummary;
   defColor: (v: number | null) => string;
   onUpdateRow: (index: number, field: keyof DayRow, value: string) => void;
 }) {
+  // Resolved after mount: server and browser can sit in different timezones.
+  const [today, setToday] = useState('');
+  const [openDay, setOpenDay] = useState<number | null>(null);
+  const [showTable, setShowTable] = useState(false);
+  const [showCharts, setShowCharts] = useState(false);
+
+  useEffect(() => setToday(todayISO()), []);
+
+  const todayIndex = week.findIndex((row) => row.date !== '' && row.date === today);
+  const loggedDays = week.filter(rowHasValues).length;
+
   const dailyChartData = useMemo(
     () =>
-      week.map((row) => {
-        const burn = toNum(row.burn);
-        const eat = toNum(row.eat);
-        return {
-          day: row.day.slice(0, 3),
-          Burn: burn,
-          Eat: eat,
-          Deficit: burn !== null && eat !== null ? burn - eat : null,
-        };
-      }),
+      week.map((row) => ({
+        day: row.day.slice(0, 3),
+        Burn: toNum(row.burn),
+        Eat: toNum(row.eat),
+        Deficit: deficitOf(row),
+      })),
     [week],
   );
 
@@ -61,18 +114,32 @@ export function WeekTab({
     () =>
       week.map((row) => ({
         day: row.day.slice(0, 3),
-        Protein: toNum(row.protein),
         Carbs: toNum(row.carb),
         Fat: toNum(row.fat),
+        Protein: toNum(row.protein),
       })),
     [week],
   );
 
   return (
     <>
-      <div>
-        <h1 className="text-xl font-bold">Current Week</h1>
-        <p className="mt-0.5 text-sm text-zinc-500">{weekRangeLabel}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">Current Week</h1>
+          <p className="mt-0.5 text-sm text-zinc-500">{weekRangeLabel}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400">
+            Logged <span className="font-semibold text-zinc-200">{loggedDays}</span>/7 days
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowTable((prev) => !prev)}
+            className="hidden rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 sm:block"
+          >
+            {showTable ? 'Day view' : 'Table view'}
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -82,25 +149,21 @@ export function WeekTab({
         <KpiCard label="Avg Weight" value={fmt(summary.weight, 1)} unit="kg" />
       </div>
 
-      {/* Desktop / tablet: spreadsheet-style table */}
-      <div className="hidden overflow-x-auto rounded-xl border border-zinc-800 sm:block">
-        <table className="w-full border-collapse text-sm" style={{ minWidth: 860 }}>
-          <thead>
-            <tr className="bg-zinc-900 text-xs uppercase tracking-widest text-zinc-500">
-              {TABLE_HEADERS.map((h) => (
-                <th key={h} className="px-3 py-3 text-left font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {week.map((row, i) => {
-              const burn = toNum(row.burn);
-              const eat = toNum(row.eat);
-              const deficit = burn !== null && eat !== null ? burn - eat : null;
-
-              return (
+      {showTable ? (
+        /* Spreadsheet view: the whole week at once, dates editable. */
+        <div className="overflow-x-auto rounded-xl border border-zinc-800">
+          <table className="w-full border-collapse text-sm" style={{ minWidth: 860 }}>
+            <thead>
+              <tr className="bg-zinc-900 text-xs uppercase tracking-widest text-zinc-500">
+                {TABLE_HEADERS.map((h) => (
+                  <th key={h} className="px-3 py-3 text-left font-semibold">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {week.map((row, i) => (
                 <tr key={row.day} className="border-t border-zinc-800 transition-colors hover:bg-zinc-900/60">
                   <td className="whitespace-nowrap px-3 py-2 font-semibold text-zinc-300">{row.day}</td>
                   <td className="px-3 py-2">
@@ -124,7 +187,9 @@ export function WeekTab({
                       />
                     </td>
                   ))}
-                  <td className={`px-3 py-2 text-xs font-semibold tabular-nums ${defColor(deficit)}`}>{fmt(deficit)}</td>
+                  <td className={`px-3 py-2 text-xs font-semibold tabular-nums ${defColor(deficitOf(row))}`}>
+                    {fmt(deficitOf(row))}
+                  </td>
                   <td className="px-3 py-2">
                     <input
                       type="number"
@@ -138,115 +203,148 @@ export function WeekTab({
                     />
                   </td>
                 </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
+          {todayIndex >= 0 && (
+            <div className="rounded-xl border border-blue-900/60 bg-zinc-900 p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-400">Today</p>
+                  <p className="text-lg font-bold">
+                    {week[todayIndex].day}{' '}
+                    <span className="text-sm font-normal text-zinc-500">{fmtDate(week[todayIndex].date)}</span>
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className={`text-2xl font-bold tabular-nums ${defColor(deficitOf(week[todayIndex]))}`}>
+                    {fmt(deficitOf(week[todayIndex]))}
+                  </p>
+                  <p className="text-xs text-zinc-600">deficit kcal</p>
+                </div>
+              </div>
+              <DayFields row={week[todayIndex]} index={todayIndex} size="lg" onUpdateRow={onUpdateRow} />
+            </div>
+          )}
+
+          {/* The rest of the week stays collapsed until you need it. */}
+          <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+            {week.map((row, i) => {
+              if (i === todayIndex) return null;
+              const isOpen = openDay === i;
+              const deficit = deficitOf(row);
+              const logged = rowHasValues(row);
+
+              return (
+                <div key={row.day} className="border-b border-zinc-800 last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenDay(isOpen ? null : i)}
+                    className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-zinc-800/50"
+                  >
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden
+                        className={`h-1.5 w-1.5 rounded-full ${logged ? 'bg-emerald-500' : 'bg-zinc-700'}`}
+                      />
+                      <span className="text-sm font-medium text-zinc-300">{row.day}</span>
+                      <span className="text-xs text-zinc-600">{fmtDate(row.date)}</span>
+                    </span>
+                    <span className="flex items-center gap-4">
+                      {row.weight && <span className="text-xs tabular-nums text-zinc-400">{row.weight} kg</span>}
+                      <span className={`text-sm font-semibold tabular-nums ${defColor(deficit)}`}>{fmt(deficit)}</span>
+                      <svg
+                        className={`h-4 w-4 text-zinc-600 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="border-t border-zinc-800 px-4 py-4">
+                      <DayFields row={row} index={i} size="sm" onUpdateRow={onUpdateRow} />
+                    </div>
+                  )}
+                </div>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        </>
+      )}
 
-      {/* Mobile: one stacked card per day, no horizontal scrolling */}
-      <div className="space-y-3 sm:hidden">
-        {week.map((row, i) => {
-          const burn = toNum(row.burn);
-          const eat = toNum(row.eat);
-          const deficit = burn !== null && eat !== null ? burn - eat : null;
+      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+        <button
+          type="button"
+          onClick={() => setShowCharts((prev) => !prev)}
+          className="flex w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-zinc-800/50"
+        >
+          <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Macros &amp; charts</span>
+          <svg
+            className={`h-4 w-4 text-zinc-600 transition-transform ${showCharts ? 'rotate-180' : ''}`}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
 
-          return (
-            <div key={row.day} className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-sm font-semibold text-zinc-200">{row.day}</span>
-                <span className={`text-xs font-semibold tabular-nums ${defColor(deficit)}`}>
-                  {deficit === null ? '—' : `${deficit > 0 ? '+' : ''}${deficit} kcal`}
-                </span>
+        {showCharts && (
+          <div className="space-y-4 border-t border-zinc-800 p-5">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <KpiCard label="Avg Carbs" value={fmt(summary.carb)} unit="g" />
+              <KpiCard label="Avg Fat" value={fmt(summary.fat)} unit="g" />
+              <KpiCard label="Avg Protein" value={fmt(summary.protein)} unit="g" />
+              <KpiCard
+                label="Weekly Deficit"
+                value={summary.deficit !== null ? fmt(summary.deficit * 7) : '—'}
+                unit="kcal"
+                color={defColor(summary.deficit)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-5">
+                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Burn vs Eat</p>
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={dailyChartData} barGap={4}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+                    <XAxis dataKey="day" stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
+                    <YAxis stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="Burn" fill={CHART_COLORS.burn} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Eat" fill={CHART_COLORS.eat} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="col-span-2 block">
-                  <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">Date</span>
-                  <input
-                    type="date"
-                    value={row.date}
-                    onChange={(e) => onUpdateRow(i, 'date', e.target.value)}
-                    className={inputClass}
-                  />
-                </label>
-                {NUMERIC_FIELDS.map((field) => (
-                  <label key={field} className="block">
-                    <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">
-                      {FIELD_LABELS[field]}
-                    </span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      value={row[field]}
-                      onChange={(e) => onUpdateRow(i, field, e.target.value)}
-                      placeholder="—"
-                      className={inputClass}
-                    />
-                  </label>
-                ))}
-                <label className="block">
-                  <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">Weight kg</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.1"
-                    min={0}
-                    value={row.weight}
-                    onChange={(e) => onUpdateRow(i, 'weight', e.target.value)}
-                    placeholder="—"
-                    className={inputClass}
-                  />
-                </label>
+
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-5">
+                <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Macros</p>
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={macroChartData} barGap={2}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+                    <XAxis dataKey="day" stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
+                    <YAxis stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="Carbs" fill={CHART_COLORS.carb} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Fat" fill={CHART_COLORS.fat} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Protein" fill={CHART_COLORS.protein} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <KpiCard label="Avg Protein" value={fmt(summary.protein)} unit="g" />
-        <KpiCard label="Avg Carbs" value={fmt(summary.carb)} unit="g" />
-        <KpiCard label="Avg Fat" value={fmt(summary.fat)} unit="g" />
-        <KpiCard
-          label="Weekly Deficit"
-          value={summary.deficit !== null ? fmt(summary.deficit * 7) : '—'}
-          unit="kcal"
-          color={defColor(summary.deficit)}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Burn vs Eat</p>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={dailyChartData} barGap={4}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
-              <XAxis dataKey="day" stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
-              <YAxis stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
-              <Tooltip contentStyle={TOOLTIP_STYLE} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="Burn" fill={CHART_COLORS.burn} radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Eat" fill={CHART_COLORS.eat} radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Macros</p>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={macroChartData} barGap={2}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
-              <XAxis dataKey="day" stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
-              <YAxis stroke={CHART_COLORS.axis} tick={{ fontSize: 11 }} />
-              <Tooltip contentStyle={TOOLTIP_STYLE} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="Protein" fill={CHART_COLORS.protein} radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Carbs" fill={CHART_COLORS.carb} radius={[4, 4, 0, 0]} />
-              <Bar dataKey="Fat" fill={CHART_COLORS.fat} radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+          </div>
+        )}
       </div>
     </>
   );
