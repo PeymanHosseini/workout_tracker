@@ -26,7 +26,7 @@ import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
 import { useWorkoutLibrary } from '../lib/use-workout-library';
 import { useWorkoutSession } from '../lib/use-workout-session';
-import { completedSets, formatDuration, onlyCompleted } from '../lib/calc';
+import { completedSets, onlyCompleted } from '../lib/calc';
 import type { WorkoutStore } from '../lib/workout-store';
 import { applyGlass, applyTheme, readGlass } from '../lib/theme';
 import { I18nProvider, useT } from '../lib/i18n-context';
@@ -110,7 +110,9 @@ function TrackerAppInner({
       finished.add(onlyCompleted(done));
       showToast(
         t('toast.workoutSaved', {
-          duration: formatDuration(Date.parse(done.finishedAt ?? '') - Date.parse(done.startedAt)),
+          duration: t('history.minutes', {
+            n: Math.max(1, Math.round((Date.parse(done.finishedAt ?? '') - Date.parse(done.startedAt)) / 60_000)),
+          }),
           sets: t('log.setCount', { count: completedSets(done).length }),
         }),
       );

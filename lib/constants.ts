@@ -131,6 +131,10 @@ export type Equipment = (typeof EQUIPMENT)[number];
 export const TARGET_SETS = { min: 1, max: 20, initial: 3 };
 
 /** Rest timer choices in seconds; null = no timer. Mirrors routine_exercises.rest_seconds (≤ 3600). */
+/** Choices for how long a backdated workout took, in minutes. */
+export const DURATION_OPTIONS = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180];
+export const DEFAULT_DURATION_MINUTES = 60;
+
 /** Rest given to an exercise newly added to a routine or workout. */
 export const DEFAULT_REST_SECONDS = 90;
 

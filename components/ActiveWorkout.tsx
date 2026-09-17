@@ -12,7 +12,7 @@ import {
   workoutExercise,
   workoutVolume,
 } from '../lib/calc';
-import { DEFAULT_REST_SECONDS, REST_STEP_SECONDS, SET_RULES, TARGET_SETS } from '../lib/constants';
+import { DEFAULT_REST_SECONDS, DURATION_OPTIONS, REST_STEP_SECONDS, SET_RULES, TARGET_SETS } from '../lib/constants';
 import { LOCALES } from '../lib/i18n';
 import { useT } from '../lib/i18n-context';
 import type { Exercise, LastPerformance, PreviousSet, Workout, WorkoutExercise, WorkoutSet } from '../lib/types';
@@ -51,7 +51,7 @@ export function ActiveWorkout({
   onMinimize: () => void;
   onToast: (message: string) => void;
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const session = api.session!;
   const workout = session.workout;
   const now = useNow(1000);
@@ -59,6 +59,11 @@ export function ActiveWorkout({
   const [finishing, setFinishing] = useState(false);
   const catalog = useCatalog();
 
+  const startedLabel = new Date(workout.startedAt).toLocaleDateString(LOCALES[language], {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   const byId = useMemo(() => new Map(library.exercises.map((e) => [e.id, e])), [library.exercises]);
   const inWorkout = useMemo(() => new Set(workout.exercises.map((e) => e.exerciseId)), [workout.exercises]);
   const done = completedSets(workout);
@@ -73,10 +78,12 @@ export function ActiveWorkout({
   }
 
   function tickSet(exercise: WorkoutExercise, set: WorkoutSet, previous: PreviousSet | undefined) {
-    primeRestSound();
     patchSet(exercise.id, set.id, (s) => toggleSetDone(s, previous));
-    // Rest starts when a set is ticked done — not when one is unticked.
-    if (!set.completed && exercise.restSeconds) api.startRest(exercise.restSeconds);
+    // Rest starts when a set is ticked done — not when one is unticked, and never for a workout
+    // that's being written up after the fact.
+    if (session.backdated || set.completed || !exercise.restSeconds) return;
+    primeRestSound();
+    api.startRest(exercise.restSeconds);
   }
 
   function addExercises(ids: string[]) {
@@ -112,8 +119,10 @@ export function ActiveWorkout({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-              <span aria-hidden className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-              {t('workout.inProgress')}
+              {!session.backdated && (
+                <span aria-hidden className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+              )}
+              {session.backdated ? t('log.loggingFor', { date: startedLabel }) : t('workout.inProgress')}
             </p>
             <h1 className="mt-1 truncate text-xl font-bold tracking-tight">{workout.name}</h1>
           </div>
@@ -127,7 +136,19 @@ export function ActiveWorkout({
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-3">
-          <Stat label={t('log.duration')} value={formatDuration(now - Date.parse(workout.startedAt))} />
+          {session.backdated ? (
+            <div className="track rounded-xl px-3 py-2">
+              <p className="truncate text-[11px] font-medium uppercase tracking-wide text-zinc-500">{t('log.duration')}</p>
+              <Dropdown
+                label={t('log.duration')}
+                value={String(session.durationMinutes)}
+                options={DURATION_OPTIONS.map((m) => ({ value: String(m), label: t('history.minutes', { n: m }) }))}
+                onChange={(value) => api.setDuration(Number(value))}
+              />
+            </div>
+          ) : (
+            <Stat label={t('log.duration')} value={formatDuration(now - Date.parse(workout.startedAt))} />
+          )}
           <Stat label={t('log.setsDone')} value={String(done.length)} />
           <Stat label={t('log.volume')} value={volume ? Math.round(volume).toLocaleString() : '—'} unit={volume ? 'kg' : ''} />
         </div>

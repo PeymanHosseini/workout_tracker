@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseWorkoutSession, startWorkout, workoutToSave } from './calc';
+import { DEFAULT_DURATION_MINUTES } from './constants';
 import type { LastPerformance, Routine, Workout, WorkoutSession } from './types';
 import type { WorkoutStore } from './workout-store';
 
@@ -59,7 +60,8 @@ export function useWorkoutSession(
     if (!missing.length) return;
     missing.forEach((id) => requested.current.add(id));
     store
-      .lastPerformance(missing)
+      // For a backdated workout, "previous" means before that day.
+      .lastPerformance(missing, session?.backdated ? session.workout.startedAt : undefined)
       .then((found) => setPrevious((prev) => ({ ...prev, ...found })))
       // Previous values are a convenience; without them the fields are simply blank.
       .catch(() => missing.forEach((id) => requested.current.delete(id)));
@@ -115,16 +117,24 @@ export function useWorkoutSession(
     return () => window.removeEventListener('online', retryLatest);
   }, [pending?.id, upload]);
 
-  const start = useCallback((routine: Routine | null, fallbackName: string) => {
+  /** `day` (YYYY-MM-DD) logs a workout you forgot on an earlier date. */
+  const start = useCallback((routine: Routine | null, fallbackName: string, day?: string) => {
+    const backdated = Boolean(day && day !== new Date().toISOString().slice(0, 10));
     setSession((current) =>
       current
         ? current
         : {
-            workout: startWorkout(routine, fallbackName, new Date()),
+            workout: startWorkout(routine, fallbackName, new Date(), day),
+            backdated,
+            durationMinutes: DEFAULT_DURATION_MINUTES,
             restEndsAt: null,
             restTotal: 0,
           },
     );
+  }, []);
+
+  const setDuration = useCallback((durationMinutes: number) => {
+    setSession((current) => (current ? { ...current, durationMinutes } : current));
   }, []);
 
   const update = useCallback((change: (workout: Workout) => Workout) => {
@@ -167,13 +177,16 @@ export function useWorkoutSession(
   /** Mark finished (kept on the device) and try to upload it. */
   const finish = useCallback(async (): Promise<FinishResult> => {
     if (!session) return 'empty';
-    const now = new Date();
-    if (!workoutToSave(session.workout, now)) return 'empty';
+    // A backdated workout ends its chosen duration after it started, not now.
+    const end = session.backdated
+      ? new Date(Date.parse(session.workout.startedAt) + session.durationMinutes * 60_000)
+      : new Date();
+    if (!workoutToSave(session.workout, end)) return 'empty';
     const finished: Workout = {
       ...session.workout,
-      finishedAt: now.toISOString(),
+      finishedAt: end.toISOString(),
     };
-    setSession({ workout: finished, restEndsAt: null, restTotal: 0 });
+    setSession({ ...session, workout: finished, restEndsAt: null, restTotal: 0 });
     return (await upload(finished)) ? 'saved' : 'pending';
   }, [session, upload]);
 
@@ -189,6 +202,7 @@ export function useWorkoutSession(
     startRest,
     adjustRest,
     stopRest,
+    setDuration,
     discard,
     finish,
     retry,

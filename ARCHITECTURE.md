@@ -60,6 +60,7 @@ weeks, and would work in an iOS app.
 | `components/ActiveWorkout.tsx` | Logging a workout: clock, sets with previous values, rest timer with −/+15 s |
 | `components/WorkoutHistory.tsx` | Calendar of training days plus past workouts by week; each opens to show its sets |
 | `components/TrainingProgress.tsx` | Progress → Training: volume per week, muscle-group frequency, per-exercise progress |
+| `components/WorkoutCalendar.tsx` | Week strip on the Workout tab: which days were trained, and logging a forgotten one |
 | `components/ExerciseThumb.tsx` | Exercise pictures (free-exercise-db), with a start/end viewer |
 | `lib/exercise-catalog.ts` | The bundled catalogue of ~870 exercises (built by `scripts/build-exercise-catalog.mjs`) |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |

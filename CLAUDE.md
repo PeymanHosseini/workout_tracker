@@ -70,7 +70,10 @@ components/
   ActiveWorkout.tsx       → logging screen: clock, set table (previous/kg/reps/✓), rest timer bar,
                             header chip (WorkoutChip) shown on other tabs while a workout runs;
                             "Last time" box per exercise with an overload target (bestSet/overloadTargets)
-  WorkoutHistory.tsx      → month calendar of trained days (tap = that day) + compact rows by week
+  WorkoutCalendar.tsx     → swipeable week strip of trained days (dots). Deliberately the same card,
+                            header and cell metrics as the Nutrition calendar, and first on the page,
+                            so switching tabs doesn't move it — keep the two in step.
+  WorkoutHistory.tsx      → compact workout rows by week (WorkoutList is reused by the day panel)
   ExerciseThumb.tsx       → exercise picture (or initial); zoomable viewer with start/end frames
   TrainingProgress.tsx    → Progress → Training: totals, weekly volume, muscle groups (sets, ×/week,
                             last trained, untrained groups), per-exercise e1RM / top weight / volume
@@ -143,6 +146,9 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   used; a workout keeps its own `name` when its routine is renamed or deleted.
   Routines are saved through the `save_routine` function, which replaces the
   routine's exercise list in one transaction (so `routine_exercises` ids change on every save).
+- **Backdating**: picking a past day in the week strip logs a workout for it — the session is
+  `backdated`, so there's no live clock (a duration is chosen instead), no rest timer, and
+  "Previous" comes from before that date (`last_performance(ids, before)`).
 - **Logging** happens on the device: the running workout (and its rest timer, as an end time) is
   written to `localStorage` (`cut-tracker-workout:<user>:session`) on every change and reaches the
   DB only on Finish, through `save_workout` — idempotent by client id, so a retry never duplicates.
@@ -235,6 +241,9 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   shared `.next/` and the dev server starts returning 404. Use `npx tsc --noEmit` instead, or
   fix with `docker compose stop && rm -rf .next && docker compose start`.
 - `'use client'` is required at the top of `TrackerApp.tsx` (uses hooks + `localStorage`).
+- A scroll-snap pager (both week strips) is positioned in **pixels**: any reflow — a rotated phone,
+  a resized window, a mobile toolbar sliding away — can leave it on another week, so both re-anchor
+  the current page on `resize` / `visualViewport` resize.
 - Anything derived from "now" (today's row, the backup age) must be resolved **after mount**
   (see `useEffect(() => setToday(todayISO()))` in `WeekTab`) — the server and the browser can sit
   in different timezones, which would otherwise be a hydration mismatch.

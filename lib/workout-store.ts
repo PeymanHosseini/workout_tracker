@@ -30,7 +30,7 @@ export interface WorkoutStore {
   /** Save a finished workout. Safe to retry: the same id replaces, never duplicates. */
   saveWorkout(payload: WorkoutPayload): Promise<void>;
   /** For each exercise, the completed sets from the last finished workout that had it. */
-  lastPerformance(exerciseIds: string[]): Promise<Record<string, LastPerformance>>;
+  lastPerformance(exerciseIds: string[], before?: string): Promise<Record<string, LastPerformance>>;
   /** Finished workouts, newest first. */
   listWorkouts(options: { limit: number }): Promise<Workout[]>;
   deleteWorkout(id: string): Promise<void>;
@@ -103,9 +103,12 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
       if (error) throw new Error(error.message);
     },
 
-    async lastPerformance(exerciseIds) {
+    async lastPerformance(exerciseIds, before) {
       if (!exerciseIds.length) return {};
-      const { data, error } = await client.rpc('last_performance', { p_exercise_ids: exerciseIds });
+      const { data, error } = await client.rpc('last_performance', {
+        p_exercise_ids: exerciseIds,
+        p_before: before ?? null,
+      });
       if (error) throw new Error(error.message);
       return groupPreviousSets((data as Parameters<typeof groupPreviousSets>[0]) ?? []);
     },

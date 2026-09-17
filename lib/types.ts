@@ -193,6 +193,10 @@ export type WorkoutWeek = { start: string; end: string; workouts: Workout[] };
  */
 export type WorkoutSession = {
   workout: Workout;
+  /** Logged for an earlier day: no live clock, the duration is chosen instead. */
+  backdated: boolean;
+  /** Minutes the workout took; only used (and asked for) when backdated. */
+  durationMinutes: number;
   /** Epoch ms when the running rest timer ends; null when no timer runs. */
   restEndsAt: number | null;
   /** Length of the running rest timer, for its progress bar. */

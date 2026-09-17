@@ -2,10 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   completedSets,
   groupWorkoutsByWeek,
-  monthGrid,
-  shiftMonth,
   shortDateRange,
-  todayISO,
   weeksAgo,
   workoutDuration,
   workoutsByDay,
@@ -40,10 +37,8 @@ export function WorkoutHistory({
 }) {
   const { t, language } = useT();
   const locale = LOCALES[language];
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [weeksShown, setWeeksShown] = useState(WEEKS_PER_PAGE);
   const [open, setOpen] = useState<string | null>(null);
-  const byDay = useMemo(() => workoutsByDay(history.workouts), [history.workouts]);
   const weeks = useMemo(() => groupWorkoutsByWeek(history.workouts, weekStartDay), [history.workouts, weekStartDay]);
   const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
@@ -64,18 +59,6 @@ export function WorkoutHistory({
     return shortDateRange(start, end, locale);
   };
 
-  const row = (workout: Workout) => (
-    <WorkoutRow
-      key={workout.id}
-      workout={workout}
-      exercises={byId}
-      locale={locale}
-      open={open === workout.id}
-      onToggle={() => setOpen((current) => (current === workout.id ? null : workout.id))}
-      onDelete={() => void remove(workout)}
-    />
-  );
-
   if (history.status === 'idle' || history.status === 'loading') {
     return <div className="surface h-72 animate-pulse" aria-busy="true" />;
   }
@@ -91,164 +74,74 @@ export function WorkoutHistory({
     );
   }
 
-  const selected = selectedDay ? byDay.get(selectedDay) ?? [] : null;
-
   return (
     <section className="space-y-3">
       <h2 className="px-1 text-sm font-semibold">{t('history.title')}</h2>
-
-      <Calendar
-        byDay={byDay}
-        weekStartDay={weekStartDay}
-        locale={locale}
-        selected={selectedDay}
-        onSelect={(day) => {
-          setSelectedDay((current) => (current === day ? null : day));
-          setOpen(null);
-        }}
-      />
 
       {weeks.length === 0 && (
         <p className="surface px-5 py-8 text-center text-sm text-zinc-500">{t('history.empty')}</p>
       )}
 
-      {selected ? (
-        <div className="space-y-2">
+      {weeks.slice(0, weeksShown).map((week) => (
+        <div key={week.start} className="space-y-2">
           <div className="flex items-baseline justify-between px-1 pt-1">
             <h3 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
-              {new Date(`${selectedDay}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
+              {weekLabel(week.start, week.end)}
             </h3>
-            <button type="button" onClick={() => setSelectedDay(null)} className="text-xs font-medium text-blue-600 dark:text-blue-400">
-              {t('history.showAll')}
-            </button>
+            <p className="text-xs text-zinc-500">
+              {t('history.workoutCount', { count: week.workouts.length })} ·{' '}
+              {t('log.setCount', { count: week.workouts.reduce((n, w) => n + completedSets(w).length, 0) })}
+            </p>
           </div>
-          <ul className="surface divide-y divide-zinc-200/70 overflow-hidden dark:divide-white/5">{selected.map(row)}</ul>
+          <WorkoutList
+            workouts={week.workouts}
+            exercises={byId}
+            open={open}
+            onToggle={setOpen}
+            onDelete={(workout) => void remove(workout)}
+          />
         </div>
-      ) : (
-        <>
-          {weeks.slice(0, weeksShown).map((week) => (
-            <div key={week.start} className="space-y-2">
-              <div className="flex items-baseline justify-between px-1 pt-1">
-                <h3 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
-                  {weekLabel(week.start, week.end)}
-                </h3>
-                <p className="text-xs text-zinc-500">
-                  {t('history.workoutCount', { count: week.workouts.length })} ·{' '}
-                  {t('log.setCount', { count: week.workouts.reduce((n, w) => n + completedSets(w).length, 0) })}
-                </p>
-              </div>
-              <ul className="surface divide-y divide-zinc-200/70 overflow-hidden dark:divide-white/5">
-                {week.workouts.map(row)}
-              </ul>
-            </div>
-          ))}
-          {weeks.length > weeksShown && (
-            <Btn className="w-full justify-center" onClick={() => setWeeksShown((n) => n + WEEKS_PER_PAGE)}>
-              {t('history.more')}
-            </Btn>
-          )}
-        </>
+      ))}
+
+      {weeks.length > weeksShown && (
+        <Btn className="w-full justify-center" onClick={() => setWeeksShown((n) => n + WEEKS_PER_PAGE)}>
+          {t('history.more')}
+        </Btn>
       )}
     </section>
   );
 }
 
-function Calendar({
-  byDay,
-  weekStartDay,
-  locale,
-  selected,
-  onSelect,
+/** A card of workout rows, one open at a time. Used by the history and by the day panel. */
+export function WorkoutList({
+  workouts,
+  exercises,
+  open,
+  onToggle,
+  onDelete,
 }: {
-  byDay: Map<string, Workout[]>;
-  weekStartDay: WeekStartDay;
-  locale: string;
-  selected: string | null;
-  onSelect: (day: string) => void;
+  workouts: Workout[];
+  exercises: Map<string, Exercise>;
+  /** Id of the row that's expanded, if any. */
+  open: string | null;
+  onToggle: (id: string | null) => void;
+  onDelete: (workout: Workout) => void;
 }) {
-  const { t } = useT();
-  const today = todayISO();
-  const thisMonth = `${today.slice(0, 7)}-01`;
-  const [month, setMonth] = useState(thisMonth);
-  const rows = useMemo(() => monthGrid(month, weekStartDay), [month, weekStartDay]);
-  const inMonth = (day: string) => day.slice(0, 7) === month.slice(0, 7);
-  const count = [...byDay.entries()].filter(([day]) => inMonth(day)).reduce((n, [, list]) => n + list.length, 0);
-  const title = new Date(`${month}T12:00:00`).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
-  const weekdays = rows[0].map((day) => new Date(`${day}T12:00:00`).toLocaleDateString(locale, { weekday: 'narrow' }));
-
-  const arrow = (direction: -1 | 1) => (
-    <button
-      type="button"
-      onClick={() => setMonth((m) => shiftMonth(m, direction))}
-      disabled={direction === 1 && month >= thisMonth}
-      aria-label={t(direction === -1 ? 'history.prevMonth' : 'history.nextMonth')}
-      className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-    >
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d={direction === -1 ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6'} />
-      </svg>
-    </button>
-  );
-
+  const { language } = useT();
   return (
-    <div className="surface p-4">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 pl-1">
-          <p className="truncate font-semibold first-letter:uppercase">{title}</p>
-          <p className="text-xs text-zinc-500">{t('history.workoutCount', { count })}</p>
-        </div>
-        {month !== thisMonth && (
-          <button
-            type="button"
-            onClick={() => setMonth(thisMonth)}
-            className="rounded-full px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10"
-          >
-            {t('week.today')}
-          </button>
-        )}
-        {arrow(-1)}
-        {arrow(1)}
-      </div>
-
-      <div className="mt-3 grid grid-cols-7 text-center text-[11px] font-medium uppercase text-zinc-400">
-        {weekdays.map((d, i) => (
-          <span key={i}>{d}</span>
-        ))}
-      </div>
-      <div className="mt-1 grid grid-cols-7 gap-y-1">
-        {rows.flat().map((day) => {
-          const trained = byDay.get(day)?.length ?? 0;
-          const isSelected = selected === day;
-          const faded = !inMonth(day);
-          const label = new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
-          return (
-            <div key={day} className="flex justify-center">
-              <button
-                type="button"
-                disabled={!trained}
-                onClick={() => onSelect(day)}
-                aria-pressed={trained ? isSelected : undefined}
-                aria-label={trained ? `${label}: ${t('history.workoutCount', { count: trained })}` : label}
-                className={`relative flex h-9 w-9 items-center justify-center rounded-full text-sm tabular-nums transition ${
-                  trained
-                    ? `bg-blue-600 font-semibold text-white hover:bg-blue-500 active:scale-95 ${isSelected ? 'ring-2 ring-blue-600 ring-offset-2 ring-offset-white dark:ring-offset-zinc-900' : ''}`
-                    : day === today
-                      ? 'font-semibold text-blue-600 ring-1 ring-inset ring-blue-500/60 dark:text-blue-400'
-                      : 'text-zinc-700 dark:text-zinc-300'
-                } ${faded ? 'opacity-35' : ''}`}
-              >
-                {Number(day.slice(8))}
-                {trained > 1 && (
-                  <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[9px] font-bold text-blue-600 shadow dark:bg-zinc-900 dark:text-blue-400">
-                    {trained}
-                  </span>
-                )}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <ul className="surface divide-y divide-zinc-200/70 overflow-hidden dark:divide-white/5">
+      {workouts.map((workout) => (
+        <WorkoutRow
+          key={workout.id}
+          workout={workout}
+          exercises={exercises}
+          locale={LOCALES[language]}
+          open={open === workout.id}
+          onToggle={() => onToggle(open === workout.id ? null : workout.id)}
+          onDelete={() => onDelete(workout)}
+        />
+      ))}
+    </ul>
   );
 }
 

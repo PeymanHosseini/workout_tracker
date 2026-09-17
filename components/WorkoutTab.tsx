@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react';
-import { completedSets, formatDuration, newId } from '../lib/calc';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { completedSets, formatDuration, newId, todayISO, workoutsByDay } from '../lib/calc';
+import { LOCALES } from '../lib/i18n';
 import { useT } from '../lib/i18n-context';
-import type { Exercise, Routine, WeekStartDay } from '../lib/types';
+import type { Exercise, Routine, WeekStartDay, Workout } from '../lib/types';
 import type { FinishedWorkouts } from '../lib/use-finished-workouts';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import type { WorkoutSessionApi } from '../lib/use-workout-session';
 import { ActiveWorkout, useNow } from './ActiveWorkout';
+import { WorkoutCalendar } from './WorkoutCalendar';
+import { WorkoutList } from './WorkoutHistory';
 import { RoutineEditor } from './RoutineEditor';
 import { WorkoutHistory } from './WorkoutHistory';
 import { Btn } from './ui';
@@ -32,6 +36,10 @@ export function WorkoutTab({
   const { t } = useT();
   const [view, setView] = useState<View>({ kind: 'list' });
   const [minimized, setMinimized] = useState(false);
+  const [day, setDay] = useState(() => todayISO());
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  // Which day the routine chooser is for (null = closed).
+  const [picking, setPicking] = useState<string | null>(null);
   const active = session.session?.workout ?? null;
 
   if (library.status === 'idle' || library.status === 'loading') return <WorkoutSkeleton />;
@@ -82,11 +90,23 @@ export function WorkoutTab({
   const startNew = () =>
     setView({ kind: 'edit', isNew: true, routine: { id: newId(), name: '', notes: '', exercises: [] } });
 
-  function start(routine: Routine | null) {
+  /** `forDay` logs a workout you forgot on an earlier date. */
+  function start(routine: Routine | null, forDay?: string) {
+    setPicking(null);
     if (active) onToast(t('workout.alreadyActive'));
-    else session.start(routine, t('workout.emptyName'));
+    else session.start(routine, t('workout.emptyName'), forDay);
     setMinimized(false);
     window.scrollTo({ top: 0 });
+  }
+
+  async function deleteWorkout(workout: Workout) {
+    if (!window.confirm(t('confirm.deleteWorkout', { name: workout.name }))) return;
+    try {
+      await history.remove(workout.id);
+      onToast(t('toast.workoutDeleted'));
+    } catch {
+      onToast(t('workout.saveFailed'));
+    }
   }
 
   async function deleteRoutine(routine: Routine) {
@@ -101,18 +121,28 @@ export function WorkoutTab({
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8">
-      {active ? (
-        <ResumeBanner startedAt={active.startedAt} name={active.name} onResume={() => setMinimized(false)} />
-      ) : (
-        <button
-          type="button"
-          onClick={() => start(null)}
-          className="surface flex w-full items-center justify-center gap-2 py-3.5 text-sm font-semibold transition hover:bg-zinc-900/[0.03] active:scale-[0.99] dark:hover:bg-white/[0.03]"
-        >
-          <PlayIcon />
-          {t('workout.startEmpty')}
-        </button>
-      )}
+      <section className="space-y-3">
+        <WorkoutCalendar
+          workouts={history.workouts}
+          weekStartDay={weekStartDay}
+          selected={day}
+          onSelect={(next) => {
+            setDay(next);
+            setOpenRow(null);
+          }}
+          onStart={() => (library.routines.length ? setPicking(todayISO()) : start(null))}
+        />
+        <DayPanel
+          day={day}
+          workouts={workoutsByDay(history.workouts).get(day) ?? []}
+          exercises={library.exercises}
+          openRow={openRow}
+          onToggleRow={setOpenRow}
+          onDelete={(workout) => void deleteWorkout(workout)}
+          onLog={() => (library.routines.length ? setPicking(day) : start(null, day))}
+        />
+        {active && <ResumeBanner startedAt={active.startedAt} name={active.name} onResume={() => setMinimized(false)} />}
+      </section>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3 px-1">
@@ -142,6 +172,15 @@ export function WorkoutTab({
           </ul>
         )}
       </section>
+
+      {picking && (
+        <RoutinePicker
+          routines={library.routines}
+          day={picking}
+          onPick={(routine) => start(routine, picking)}
+          onClose={() => setPicking(null)}
+        />
+      )}
 
       <WorkoutHistory
         history={history}
@@ -274,5 +313,121 @@ function PendingUpload({ api }: { api: WorkoutSessionApi }) {
         </Btn>
       </div>
     </div>
+  );
+}
+
+/** The chosen day: what was trained, or a way to log a session you forgot. */
+function DayPanel({
+  day,
+  workouts,
+  exercises,
+  openRow,
+  onToggleRow,
+  onDelete,
+  onLog,
+}: {
+  day: string;
+  workouts: Workout[];
+  exercises: Exercise[];
+  openRow: string | null;
+  onToggleRow: (id: string | null) => void;
+  onDelete: (workout: Workout) => void;
+  onLog: () => void;
+}) {
+  const { t, language } = useT();
+  const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+  const isToday = day === todayISO();
+  const label = new Date(`${day}T12:00:00`).toLocaleDateString(LOCALES[language], {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+
+  return (
+    <div className="space-y-2">
+      <p className="px-1 text-xs font-semibold uppercase tracking-widest text-zinc-500">
+        {isToday ? `${t('week.today')} · ${label}` : label}
+      </p>
+      {workouts.length > 0 ? (
+        <WorkoutList workouts={workouts} exercises={byId} open={openRow} onToggle={onToggleRow} onDelete={onDelete} />
+      ) : (
+        <button
+          type="button"
+          onClick={onLog}
+          className="surface flex w-full items-center justify-center gap-2 py-3 text-sm font-medium text-blue-600 transition hover:bg-zinc-900/[0.03] active:scale-[0.99] dark:text-blue-400 dark:hover:bg-white/[0.03]"
+        >
+          <span aria-hidden className="text-lg leading-none">+</span>
+          {isToday ? t('day.logToday') : t('day.logPast')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Which routine the forgotten workout followed (or none). */
+function RoutinePicker({
+  routines,
+  day,
+  onPick,
+  onClose,
+}: {
+  routines: Routine[];
+  day: string;
+  onPick: (routine: Routine | null) => void;
+  onClose: () => void;
+}) {
+  const { t, language } = useT();
+  const label = new Date(`${day}T12:00:00`).toLocaleDateString(LOCALES[language], { weekday: 'long', day: 'numeric', month: 'long' });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  // Portalled: a fixed overlay inside the transformed `.app-page` would be re-anchored to it.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t('day.pickRoutine')}>
+      <div onClick={onClose} className="sheet-backdrop absolute inset-0 animate-[fade-in_200ms_both] bg-zinc-950/30 dark:bg-black/55" />
+      <div className="sheet relative w-full max-w-md animate-fade-up overflow-hidden rounded-t-3xl border border-zinc-200 shadow-2xl dark:border-zinc-800 sm:rounded-3xl">
+        <div className="px-5 pb-1 pt-5">
+          <h2 className="font-semibold">{t('day.pickRoutine')}</h2>
+          <p className="mt-0.5 text-xs text-zinc-500">{label}</p>
+        </div>
+        <ul className="max-h-[60dvh] overflow-y-auto p-2">
+          {routines.map((routine) => (
+            <li key={routine.id}>
+              <button
+                type="button"
+                onClick={() => onPick(routine)}
+                className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.05]"
+              >
+                <span className="truncate text-sm font-medium">{routine.name}</span>
+                <span className="shrink-0 text-xs text-zinc-500">
+                  {t('workout.exerciseCount', { count: routine.exercises.length })}
+                </span>
+              </button>
+            </li>
+          ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => onPick(null)}
+              className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10"
+            >
+              {t('workout.startEmpty')}
+            </button>
+          </li>
+        </ul>
+        <div className="border-t border-zinc-200/80 p-3 dark:border-white/5">
+          <Btn className="w-full justify-center" onClick={onClose}>
+            {t('routine.cancel')}
+          </Btn>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

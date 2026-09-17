@@ -216,6 +216,25 @@ export function WeekTab({
     }
   }, [calendar, page, today]);
 
+  /*
+   * A reflow can leave a scroll-snap container on another page (a rotated phone, a resized
+   * window, a mobile toolbar sliding away), so put the current week back under the viewport.
+   */
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  useEffect(() => {
+    const reanchor = () => {
+      const el = scrollerRef.current;
+      if (el?.clientWidth) el.scrollLeft = pageRef.current * el.clientWidth;
+    };
+    window.addEventListener('resize', reanchor);
+    window.visualViewport?.addEventListener('resize', reanchor);
+    return () => {
+      window.removeEventListener('resize', reanchor);
+      window.visualViewport?.removeEventListener('resize', reanchor);
+    };
+  }, []);
+
   // Track which page is in view as you swipe.
   const frame = useRef(0);
   function onScroll() {

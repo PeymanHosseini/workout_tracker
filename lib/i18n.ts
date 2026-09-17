@@ -6,6 +6,10 @@ import type { Language } from './types';
  * runtime rather than showing a raw key.
  */
 const en = {
+  'day.logToday': "Log today's workout",
+  'day.logPast': 'Log a workout for this day',
+  'day.pickRoutine': 'Which routine did you do?',
+  'log.loggingFor': 'Logging for {date}',
   'picker.popular': 'Popular',
   'picker.library': 'Exercise library',
   'exercise.showPictures': 'Show pictures of {name}',
@@ -13,8 +17,6 @@ const en = {
   'exercise.end': 'End',
   'exercise.credit': 'Pictures: free-exercise-db (public domain)',
   'history.showAll': 'Show all',
-  'history.prevMonth': 'Previous month',
-  'history.nextMonth': 'Next month',
   'history.minutes': '{n} min',
   'progress.body': 'Body',
   'progress.training': 'Training',
@@ -356,6 +358,10 @@ export type TranslationKey = keyof typeof en;
 type Dictionary = Record<TranslationKey, string>;
 
 const de: Dictionary = {
+  'day.logToday': 'Heutiges Training eintragen',
+  'day.logPast': 'Training für diesen Tag eintragen',
+  'day.pickRoutine': 'Welche Routine war es?',
+  'log.loggingFor': 'Eintrag für {date}',
   'picker.popular': 'Beliebt',
   'picker.library': 'Übungsbibliothek',
   'exercise.showPictures': 'Bilder von {name} anzeigen',
@@ -363,8 +369,6 @@ const de: Dictionary = {
   'exercise.end': 'Ende',
   'exercise.credit': 'Bilder: free-exercise-db (gemeinfrei)',
   'history.showAll': 'Alle anzeigen',
-  'history.prevMonth': 'Vorheriger Monat',
-  'history.nextMonth': 'Nächster Monat',
   'history.minutes': '{n} Min.',
   'progress.body': 'Körper',
   'progress.training': 'Training',
@@ -703,6 +707,10 @@ const de: Dictionary = {
 };
 
 const es: Dictionary = {
+  'day.logToday': 'Registrar el entreno de hoy',
+  'day.logPast': 'Registrar un entreno de este día',
+  'day.pickRoutine': '¿Qué rutina hiciste?',
+  'log.loggingFor': 'Registro del {date}',
   'picker.popular': 'Populares',
   'picker.library': 'Biblioteca de ejercicios',
   'exercise.showPictures': 'Ver imágenes de {name}',
@@ -710,8 +718,6 @@ const es: Dictionary = {
   'exercise.end': 'Final',
   'exercise.credit': 'Imágenes: free-exercise-db (dominio público)',
   'history.showAll': 'Ver todo',
-  'history.prevMonth': 'Mes anterior',
-  'history.nextMonth': 'Mes siguiente',
   'history.minutes': '{n} min',
   'progress.body': 'Cuerpo',
   'progress.training': 'Entreno',
@@ -1050,6 +1056,10 @@ const es: Dictionary = {
 };
 
 const tr: Dictionary = {
+  'day.logToday': 'Bugünkü antrenmanı kaydet',
+  'day.logPast': 'Bu gün için antrenman kaydet',
+  'day.pickRoutine': 'Hangi rutini yaptın?',
+  'log.loggingFor': '{date} için kayıt',
   'picker.popular': 'Popüler',
   'picker.library': 'Egzersiz kütüphanesi',
   'exercise.showPictures': '{name} resimlerini göster',
@@ -1057,8 +1067,6 @@ const tr: Dictionary = {
   'exercise.end': 'Bitiş',
   'exercise.credit': 'Resimler: free-exercise-db (kamu malı)',
   'history.showAll': 'Tümünü göster',
-  'history.prevMonth': 'Önceki ay',
-  'history.nextMonth': 'Sonraki ay',
   'history.minutes': '{n} dk',
   'progress.body': 'Vücut',
   'progress.training': 'Antrenman',

@@ -7,7 +7,9 @@ import {
   DEFAULT_LANGUAGE,
   DEFAULT_THEME,
   KCAL_PER_KG,
+  DEFAULT_DURATION_MINUTES,
   DEFAULT_REST_SECONDS,
+  DURATION_OPTIONS,
   MUSCLE_GROUPS,
   NAME_MAX,
   NOTES_MAX,
@@ -880,13 +882,18 @@ export function workoutExercise(exerciseId: string, restSeconds: number | null, 
   };
 }
 
-/** A fresh workout: the routine's exercises with blank sets — nothing is filled in for the user. */
-export function startWorkout(routine: Routine | null, name: string, now: Date): Workout {
+/**
+ * A fresh workout: the routine's exercises with blank sets — nothing is filled in for the user.
+ * `day` logs it for an earlier date, keeping the current time of day so it reads naturally.
+ */
+export function startWorkout(routine: Routine | null, name: string, now: Date, day?: string): Workout {
+  const startedAt = day ? new Date(`${day}T12:00:00`) : now;
+  if (day) startedAt.setHours(now.getHours(), now.getMinutes(), 0, 0);
   return {
     id: newId(),
     routineId: routine?.id ?? null,
     name: cleanName(routine?.name ?? name) || name,
-    startedAt: now.toISOString(),
+    startedAt: startedAt.toISOString(),
     finishedAt: null,
     notes: '',
     exercises: (routine?.exercises ?? []).map((e) => workoutExercise(e.exerciseId, e.restSeconds, e.targetSets)),
@@ -1108,7 +1115,11 @@ export function parseWorkoutSession(raw: unknown): WorkoutSession | null {
 
   const finishedAt = typeof w.finishedAt === 'string' && !Number.isNaN(Date.parse(w.finishedAt)) ? w.finishedAt : null;
   const restEndsAt = numOrNull(raw.restEndsAt);
+  const durationMinutes = numOrNull(raw.durationMinutes);
   return {
+    backdated: raw.backdated === true,
+    durationMinutes:
+      durationMinutes !== null && DURATION_OPTIONS.includes(durationMinutes) ? durationMinutes : DEFAULT_DURATION_MINUTES,
     workout: {
       id: w.id,
       routineId: isUuid(w.routineId) ? w.routineId : null,
@@ -1301,24 +1312,26 @@ export function workoutsByDay(workouts: Workout[]): Map<string, Workout[]> {
 }
 
 /**
- * A month as calendar rows of 7 dates (YYYY-MM-DD), starting on the user's week start. Rows
- * include the neighbouring months' days that complete the first and last week.
+ * Weeks of dates (YYYY-MM-DD) for the workout strip, oldest first and ending with the current
+ * week: from the first workout's week, and always at least `minWeeks` back so there's something
+ * to swipe through on day one.
  */
-export function monthGrid(monthStart: string, startDay: WeekStartDay): string[][] {
-  const first = new Date(`${monthStart.slice(0, 7)}-01T12:00:00`);
-  const month = first.getMonth();
-  const rows: string[][] = [];
-  let cursor = startOfWeek(first, startDay);
-  do {
-    rows.push(Array.from({ length: 7 }, (_, i) => toISODate(addDays(cursor, i))));
-    cursor = addDays(cursor, 7);
-  } while (cursor.getMonth() === month);
-  return rows;
+export function workoutWeekPages(
+  workouts: Workout[],
+  startDay: WeekStartDay,
+  today: Date = new Date(),
+  minWeeks = 8,
+): string[][] {
+  const current = startOfWeek(today, startDay);
+  const earliestWanted = addDays(current, -7 * (minWeeks - 1));
+  const firstWorkout = workouts.length
+    ? startOfWeek(new Date(Math.min(...workouts.map((w) => Date.parse(w.startedAt)))), startDay)
+    : current;
+  const from = firstWorkout < earliestWanted ? firstWorkout : earliestWanted;
+  const pages: string[][] = [];
+  for (let cursor = from; cursor <= current; cursor = addDays(cursor, 7)) {
+    pages.push(Array.from({ length: 7 }, (_, i) => toISODate(addDays(cursor, i))));
+  }
+  return pages;
 }
 
-/** First day of the month `offset` months from the given one (YYYY-MM-01). */
-export function shiftMonth(monthStart: string, offset: number): string {
-  const d = new Date(`${monthStart.slice(0, 7)}-01T12:00:00`);
-  d.setMonth(d.getMonth() + offset);
-  return toISODate(d).slice(0, 8) + '01';
-}
