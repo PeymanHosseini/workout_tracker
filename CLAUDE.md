@@ -31,10 +31,11 @@ The app is intentionally split so logic is testable without React:
 app/page.tsx              → renders <TrackerApp/>
 components/
   TrackerApp.tsx          → state, localStorage persistence, header actions, tab routing
-  WeekTab.tsx             → current-week entry (desktop table + mobile cards) & daily charts
-  ArchiveTab.tsx          → archived weeks/months list, expand rows, compare table
-  TrendsTab.tsx           → trend KPIs + charts (weight trend, deficit, burn vs eat)
-  ui.tsx                  → KpiCard, Btn, Toast, EmptyState
+  WeekTab.tsx             → today-first entry (today card + collapsed days, optional table view)
+  GoalCard.tsx            → target weight, progress bar, measured rate, projected date
+  ArchiveTab.tsx          → archived weeks/months list, editable days, compare table
+  TrendsTab.tsx           → trend KPIs (incl. estimated TDEE, streak) + charts
+  ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
 lib/
   types.ts               → all shared types
   constants.ts           → STORAGE_KEY, day/field/color constants, KCAL_PER_KG
@@ -56,8 +57,15 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   months appears under both).
 - Archived days are editable in place (`updateArchivedDay`), which recomputes that week's averages
   but keeps its `id`, `archivedAt`, `weekStart`/`weekEnd`. Date and day name are not editable.
-- Persistence: the whole state (`{ weekStartDay, archiveViewMode, week, history }`) is written to
-  `localStorage` under `STORAGE_KEY` (`cut-tracker-v5`), debounced ~400ms.
+- A **goal** is `{ targetWeight, weeklyRate }` (raw strings, blank = not set). `goalProgress`
+  reports where the cut stands; the measured rate comes from `weightSlopePerWeek`, a least-squares
+  fit over the last 28 days of weigh-ins, and "now" is the 7-day moving average.
+- `estimateTdee` derives maintenance calories from average intake plus what the scale actually did
+  (`avgEat - kgPerWeek / 7 * KCAL_PER_KG`) — more trustworthy than a watch's burn figure.
+- Persistence: the whole state (`{ goal, lastBackupAt, weekStartDay, archiveViewMode, week,
+  history }`) is written to `localStorage` under `STORAGE_KEY` (`cut-tracker-v5`), debounced
+  ~400ms. **Keep the key** — bumping it orphans real data. New fields must be optional and
+  back-filled in `parseStoredData`.
 
 ## Invariants — do not break these
 
@@ -71,6 +79,11 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
 4. **`deficit = burn - eat`.** Positive deficit = losing. Expected fat loss = `deficit / KCAL_PER_KG`
    (7700 kcal/kg). Colour direction: lower weight/eat is "good" (green) on a cut.
 5. Weight can be logged on **any day** (daily weigh-ins); trends use a 7-day moving average.
+6. **Never write a value the user didn't log.** Archiving used to copy last week's weight into the
+   new week, inventing a weigh-in. Derived stats stay `null` until there's enough real data
+   (`estimateTdee` needs 10+ intake days, `weightSlopePerWeek` 3 weigh-ins spanning a week).
+7. Trends read `collectDailyRowsWithLive(history, week)` so the **current week counts too**;
+   an archived day wins over a live row for the same date.
 
 ## Gotchas
 
@@ -80,4 +93,7 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   shared `.next/` and the dev server starts returning 404. Use `npx tsc --noEmit` instead, or
   fix with `docker compose stop && rm -rf .next && docker compose start`.
 - `'use client'` is required at the top of `TrackerApp.tsx` (uses hooks + `localStorage`).
+- Anything derived from "now" (today's row, the backup age) must be resolved **after mount**
+  (see `useEffect(() => setToday(todayISO()))` in `WeekTab`) — the server and the browser can sit
+  in different timezones, which would otherwise be a hydration mismatch.
 - There are no tests yet. If you add logic to `lib/calc.ts`, it's pure and easy to unit-test.
