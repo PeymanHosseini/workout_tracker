@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_GOAL, DEFAULT_LANGUAGE, DEFAULT_THEME, DEFAULT_WEEK_START } from '../lib/constants';
 import {
   addDays,
   average,
   buildArchivedWeek,
+  buildCalendarWeeks,
   buildMonthlyPeriods,
   buildWeeklyPeriods,
   buildWeightAxis,
@@ -37,7 +38,7 @@ import {
 } from '../lib/calc';
 import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
-import { applyTheme } from '../lib/theme';
+import { applyGlass, applyTheme, readGlass } from '../lib/theme';
 import { I18nProvider, useT } from '../lib/i18n-context';
 import { LOCALES } from '../lib/i18n';
 import type {
@@ -51,15 +52,13 @@ import type {
   ThemeMode,
   WeekStartDay,
 } from '../lib/types';
-import { BackupNotice, Btn, Toast } from './ui';
+import { AppSkeleton, BackupNotice, Toast } from './ui';
 import { GoalCard } from './GoalCard';
 import { SettingsPanel } from './SettingsPanel';
 import { WeekTab } from './WeekTab';
+import { WeekCharts } from './WeekCharts';
 import { ArchiveTab } from './ArchiveTab';
 import { TrendsTab, type DailyWeightPoint, type TrendPoint } from './TrendsTab';
-
-const menuItemClass =
-  'w-full rounded-md px-2 py-1.5 text-left text-sm text-zinc-700 dark:text-zinc-300 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100';
 
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400');
 
@@ -103,8 +102,14 @@ function TrackerAppInner({
   const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
   const [toast, setToast] = useState({ msg: '', visible: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [glass, setGlass] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
+  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
 
   const hasLoaded = useRef(false);
+  // Until the user's data is in, render a placeholder: the defaults (first weekday, English,
+  // 'system' theme) would otherwise flash before the real values replace them.
+  const [loaded, setLoaded] = useState(false);
   // If the first read fails we must not save: an empty snapshot would wipe stored data.
   const loadFailed = useRef(false);
   const toastTimer = useRef<number | null>(null);
@@ -134,6 +139,7 @@ function TrackerAppInner({
       })
       .finally(() => {
         hasLoaded.current = true;
+        if (!cancelled) setLoaded(true);
       });
 
     return () => {
@@ -155,17 +161,50 @@ function TrackerAppInner({
     };
   }, [store, goal, theme, language, lastBackupAt, weekStartDay, archiveViewMode, week, history]);
 
+  useEffect(() => setGlass(readGlass()), []);
+
+  const changeGlass = useCallback((on: boolean) => {
+    setGlass(on);
+    applyGlass(on);
+  }, []);
+
+  // Slide the tab highlight to the active tab. Re-measured when labels change width
+  // (switching language) or the header resizes.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (active) setThumb({ left: active.offsetLeft, width: active.offsetWidth });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [screen, language]);
+
   // Keep <html> in step with the chosen theme, and follow the device while on 'system'.
   useEffect(() => {
+    // Before load `theme` is only the default; applying it would flash (e.g. dark on a dark Mac)
+    // over the stored choice that the inline script in the layout already applied.
+    if (!loaded) return;
     applyTheme(theme);
     if (theme !== 'system') return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => applyTheme('system');
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
-  }, [theme]);
+  }, [theme, loaded]);
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+
+  // Shrink the page toward the middle of what's on screen, not toward the top of the document —
+  // otherwise, scrolled down, the page would visibly slide up as it steps back.
+  const [pageOrigin, setPageOrigin] = useState('50% 0px');
+  const openSettings = useCallback(() => {
+    setPageOrigin(`50% ${Math.round(window.scrollY + window.innerHeight / 2)}px`);
+    setSettingsOpen(true);
+  }, []);
 
   function showToast(msg: string) {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -187,11 +226,16 @@ function TrackerAppInner({
 
   const summary = useMemo(() => weekSummary(week), [week]);
 
-  const weekRangeLabel = useMemo(() => {
-    const dates = week.map((r) => r.date).filter(Boolean);
-    if (!dates.length) return t('week.startsOn', { day: t(`day.${weekStartDay}`) });
-    return `${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}`;
-  }, [week, weekStartDay, t]);
+  const calendar = useMemo(() => buildCalendarWeeks(history, week), [history, week]);
+
+  // The header stays clear over the top of the page and frosts once content scrolls under it.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const dailyRows = useMemo(() => collectDailyRowsWithLive(history, week), [history, week]);
 
@@ -307,6 +351,11 @@ function TrackerAppInner({
     showToast(t('toast.weekRemoved'));
   }
 
+  /** Calendar edits save as you type, so no toast per keystroke. */
+  function editArchivedDay(weekId: string, dayIndex: number, patch: DayPatch) {
+    setHistory((prev) => updateArchivedDay(prev, weekId, dayIndex, patch));
+  }
+
   function updateArchivedDayValues(weekId: string, dayIndex: number, patch: DayPatch) {
     setHistory((prev) => updateArchivedDay(prev, weekId, dayIndex, patch));
     showToast(t('toast.dayUpdated'));
@@ -398,52 +447,84 @@ function TrackerAppInner({
   }
 
   const tabClass = (t: Tab) =>
-    `rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-      screen === t ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 hover:text-zinc-700 dark:hover:text-zinc-300'
+    `relative z-10 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors duration-300 sm:px-4 ${
+      screen === t ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
     }`;
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-      <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur">
-        <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-4">
-            <span className="text-base font-bold tracking-tight">{t('app.name')}</span>
+    <div className="min-h-screen text-zinc-900 dark:text-zinc-100">
+      {/* Colour wash behind the frosted surfaces; only visible in glass mode. */}
+      <div aria-hidden className="ambient" />
+
+      {/*
+        Everything behind the settings panel. It steps back (shrinks, dims, softens) while the panel
+        is open. The colour wash and the panel itself stay outside: a transformed ancestor would
+        re-anchor their fixed positioning.
+      */}
+      <div
+        className={`app-page ${settingsOpen ? 'is-behind' : ''}`}
+        style={{ transformOrigin: pageOrigin }}
+        aria-hidden={settingsOpen || undefined}
+      >
+      <header data-scrolled={scrolled} className="chrome sticky top-0 z-40">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-violet-500 text-white shadow-sm"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 17l6-6 4 4 8-8" />
+                <path d="M14 7h7v7" />
+              </svg>
+            </span>
+            <span className="hidden text-base font-semibold tracking-tight sm:inline">{t('app.name')}</span>
             {syncStatus && syncStatus !== 'synced' && (
               <span
-                title={
-                  syncStatus === 'offline'
-                    ? t('sync.offlineHint')
-                    : t('sync.saving')
-                }
+                title={syncStatus === 'offline' ? t('sync.offlineHint') : t('sync.saving')}
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                  syncStatus === 'offline' ? 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                  syncStatus === 'offline'
+                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400'
+                    : 'bg-zinc-200/70 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
                 }`}
               >
                 {syncStatus === 'offline' ? t('sync.offline') : t('sync.saving')}
               </span>
             )}
-            <nav className="flex gap-1">
-              {(['week', 'archive', 'trends'] as Tab[]).map((tab) => (
-                <button key={tab} onClick={() => setScreen(tab)} className={tabClass(tab)}>
-                  {t(`nav.${tab}`)}
-                </button>
-              ))}
-            </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Btn size="sm" variant="primary" onClick={archiveWeek} title={t('action.archiveWeekHint')}>
-              {t('action.archiveWeek')}
-            </Btn>
+          <nav
+            ref={navRef}
+            className={`track relative flex rounded-full p-1 transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          >
+            {thumb && (
+              <span
+                aria-hidden
+                className="thumb absolute inset-y-1 left-0 rounded-full transition-[transform,width] duration-500 ease-sheet"
+                style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
+              />
+            )}
+            {(['week', 'archive', 'trends'] as Tab[]).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setScreen(tab)}
+                aria-current={screen === tab ? 'page' : undefined}
+                className={tabClass(tab)}
+              >
+                {t(`nav.${tab}`)}
+              </button>
+            ))}
+          </nav>
 
+          <div className="flex items-center">
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
+              onClick={openSettings}
               title={account?.email ?? t('nav.account')}
               aria-label={t('nav.account')}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-sm font-semibold uppercase text-white shadow-sm ring-2 ring-transparent transition hover:ring-blue-500/30 focus:outline-none focus-visible:ring-blue-500/50"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-sm font-semibold uppercase text-white shadow-sm ring-2 ring-transparent transition hover:ring-blue-500/30 active:scale-95 focus:outline-none focus-visible:ring-blue-500/50"
             >
               {account?.email?.[0] ?? (
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -456,16 +537,20 @@ function TrackerAppInner({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
-        {backupIsStale && screen === 'week' && <BackupNotice days={backupAgeDays} onExport={exportBackup} />}
-
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        {!loaded ? (
+          <AppSkeleton />
+        ) : (
+        <div key={screen} className="animate-screen-in space-y-8">
         {screen === 'week' && (
           <WeekTab
             week={week}
-            weekRangeLabel={weekRangeLabel}
-            summary={summary}
+            calendar={calendar}
             defColor={defColor}
+            banner={backupIsStale ? <BackupNotice days={backupAgeDays} onExport={exportBackup} /> : null}
             onUpdateRow={updateRow}
+            onUpdateArchivedDay={editArchivedDay}
+            onArchiveWeek={archiveWeek}
           />
         )}
 
@@ -501,12 +586,18 @@ function TrackerAppInner({
               defColor={defColor}
               onSetViewMode={changeViewMode}
             />
+            <WeekCharts week={week} summary={summary} />
           </>
         )}
+        </div>
+        )}
       </main>
+      </div>
 
       <SettingsPanel
         open={settingsOpen}
+        glass={glass}
+        onGlassChange={changeGlass}
         onClose={closeSettings}
         email={account?.email}
         weekStartDay={weekStartDay}

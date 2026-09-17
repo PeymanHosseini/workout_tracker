@@ -2,6 +2,27 @@ import type { ThemeMode } from './types';
 
 export const THEME_STORAGE_KEY = 'cut-tracker-theme';
 
+/** Glass is a device-local preview for now, so it lives only in localStorage. */
+export const GLASS_STORAGE_KEY = 'cut-tracker-glass';
+
+export function readGlass(): boolean {
+  try {
+    return window.localStorage.getItem(GLASS_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function applyGlass(on: boolean) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('glass', on);
+  try {
+    window.localStorage.setItem(GLASS_STORAGE_KEY, on ? '1' : '0');
+  } catch {
+    // Blocked storage: the look still applies for this visit.
+  }
+}
+
 /** Resolve 'system' against the device setting. */
 export function resolveTheme(mode: ThemeMode): 'light' | 'dark' {
   if (mode !== 'system') return mode;

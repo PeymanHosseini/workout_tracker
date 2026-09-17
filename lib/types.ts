@@ -28,6 +28,19 @@ export type DayRow = {
 /** Editable values of a day (everything except its identity: day name + date). */
 export type DayPatch = Partial<Omit<DayRow, 'day' | 'date'>>;
 
+/** Where a calendar day's data lives, so an edit can be written back to the right place. */
+export type DaySource =
+  | { kind: 'live'; index: number }
+  | { kind: 'archived'; weekId: string; index: number };
+
+/** One cell of the swipeable calendar. `row`/`source` are null for a day that was never tracked. */
+export type CalendarDay = {
+  date: string;
+  day: WeekStartDay;
+  row: DayRow | null;
+  source: DaySource | null;
+};
+
 export type ArchivedWeek = {
   id: string;
   weekStartDay: WeekStartDay;

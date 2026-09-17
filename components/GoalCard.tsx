@@ -3,6 +3,8 @@ import { fmt, fmtDate, fmtSigned } from '../lib/calc';
 import type { Goal, GoalProgress } from '../lib/types';
 import { useT } from '../lib/i18n-context';
 import { Btn } from './ui';
+import { NumberInput } from './NumberInput';
+import { GOAL_RULES } from '../lib/constants';
 
 const inputClass =
   'w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
@@ -22,31 +24,25 @@ export function GoalCard({
 
   if (editing || !hasGoal) {
     return (
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+      <div className="surface p-5">
         <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-zinc-500">{t('goal.title')}</p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block w-36">
             <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{t('goal.targetWeight')}</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min={0}
+            <NumberInput
+              rule={GOAL_RULES.targetWeight}
               value={goal.targetWeight}
-              onChange={(e) => onChange({ ...goal, targetWeight: e.target.value })}
+              onValueChange={(value) => onChange({ ...goal, targetWeight: value })}
               placeholder="—"
               className={inputClass}
             />
           </label>
           <label className="block w-36">
             <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{t('goal.weeklyRate')}</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min={0}
+            <NumberInput
+              rule={GOAL_RULES.weeklyRate}
               value={goal.weeklyRate}
-              onChange={(e) => onChange({ ...goal, weeklyRate: e.target.value })}
+              onValueChange={(value) => onChange({ ...goal, weeklyRate: value })}
               placeholder="0.5"
               className={inputClass}
             />
@@ -70,7 +66,7 @@ export function GoalCard({
   const reached = toGo !== null && toGo <= 0;
 
   return (
-    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+    <div className="surface p-5">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">{t('goal.title')}</p>

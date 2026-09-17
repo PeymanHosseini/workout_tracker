@@ -1,10 +1,13 @@
 import {
   ALL_DAYS,
   DAYS_BY_JS_INDEX,
+  FIELD_RULES,
+  GOAL_RULES,
   DEFAULT_GOAL,
   DEFAULT_LANGUAGE,
   DEFAULT_THEME,
   KCAL_PER_KG,
+  type NumberRule,
 } from './constants';
 import type {
   ArchivedWeek,
@@ -12,7 +15,9 @@ import type {
   GoalProgress,
   TdeeEstimate,
   ArchiveViewMode,
+  CalendarDay,
   DayPatch,
+  DaySource,
   Language,
   DayRow,
   DisplayPeriod,
@@ -52,6 +57,58 @@ export function startOfWeek(date: Date, startDay: WeekStartDay): Date {
 export function currentWeekRows(startDay: WeekStartDay, today: Date = new Date()): DayRow[] {
   const start = startOfWeek(today, startDay);
   return defaultWeek(startDay).map((row, i) => ({ ...row, date: toISODate(addDays(start, i)) }));
+}
+
+/** Arabic-Indic and Persian digits (and the Arabic decimal mark) as plain ASCII. */
+function asciiDigits(text: string): string {
+  return text
+    .normalize('NFKC') // full-width １２３ → 123
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, '.');
+}
+
+/**
+ * Reduce typed or pasted text to what a quantity can be: digits and, where the rule allows, a
+ * single decimal point (a comma counts, for European keyboards). Everything else — letters,
+ * signs, exponents, markup — is dropped, so a field can only ever hold a plain non-negative
+ * number. Length is capped at what the rule's maximum needs.
+ */
+export function sanitizeNumber(raw: string, rule: NumberRule): string {
+  let text = asciiDigits(String(raw ?? ''));
+  const maxDigits = String(Math.floor(rule.max)).length;
+
+  if (rule.decimals === 0) {
+    // Whole numbers: "2,500" / "2.500" is a thousands separator; any other separator ends the number.
+    text = text.replace(/[.,](?=\d{3}(?!\d))/g, '').replace(/[.,].*$/, '');
+    return text.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, maxDigits);
+  }
+
+  text = text.replace(/,/g, '.').replace(/[^\d.]/g, '');
+  const [whole = '', ...rest] = text.split('.');
+  const intPart = whole.replace(/^0+(?=\d)/, '').slice(0, maxDigits);
+  if (rest.length === 0) return intPart;
+  // Keep a trailing "." so "76." can become "76.4" as you type.
+  return `${intPart || '0'}.${rest.join('').slice(0, rule.decimals)}`;
+}
+
+/**
+ * For stored or imported values: accept only something that already is a plain number, and
+ * blank out anything else — a file's "-5" or "1e9" must not quietly become a different value.
+ */
+export function cleanStoredNumber(value: unknown, rule: NumberRule): string {
+  if (typeof value !== 'string' && typeof value !== 'number') return '';
+  const text = asciiDigits(String(value)).trim().replace(/,/g, '.');
+  if (!/^\d+(\.\d+)?$/.test(text)) return '';
+  const n = Number(text);
+  if (!Number.isFinite(n) || n > rule.max) return '';
+  return String(rule.decimals === 0 ? Math.round(n) : Number(n.toFixed(rule.decimals)));
+}
+
+/** Blank is fine (not tracked); otherwise the number must sit inside the rule. */
+export function withinRule(value: string, rule: NumberRule): boolean {
+  const n = toNum(value);
+  return n === null || (n >= rule.min && n <= rule.max);
 }
 
 export function toNum(value: string): number | null {
@@ -98,6 +155,25 @@ export function monthLabelFromDate(date: string, locale = 'en-GB'): string {
   if (!date) return '—';
   const dt = new Date(`${date}T12:00:00`);
   return dt.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+}
+
+/**
+ * Calendar-style heading for a run of dates: "September 2026", or "Sep – Oct 2026" when the
+ * week crosses a month, or "Dec 2026 – Jan 2027" when it crosses a year. Empty for no dates.
+ */
+export function weekMonthLabel(dates: string[], locale = 'en-GB'): string {
+  const dated = dates.filter(Boolean);
+  if (!dated.length) return '';
+  const first = dated[0];
+  const last = dated[dated.length - 1];
+  const format = (d: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${d}T12:00:00`).toLocaleDateString(locale, options);
+
+  if (first.slice(0, 7) === last.slice(0, 7)) return format(first, { month: 'long', year: 'numeric' });
+  if (first.slice(0, 4) === last.slice(0, 4)) {
+    return `${format(first, { month: 'short' })} – ${format(last, { month: 'short', year: 'numeric' })}`;
+  }
+  return `${format(first, { month: 'short', year: 'numeric' })} – ${format(last, { month: 'short', year: 'numeric' })}`;
 }
 
 export function uid(): string {
@@ -359,6 +435,56 @@ export function buildMonthlyPeriods(history: ArchivedWeek[], locale = 'en-GB'): 
 }
 
 /**
+ * The swipeable calendar: consecutive 7-day pages ending with the live week, going back to the
+ * earliest tracked day. Pages follow the calendar rather than how weeks happened to be archived
+ * (older archives may start on a different weekday), and each day points at where its data is
+ * stored so an edit can be written back. The live week wins if a date is in both.
+ */
+export function buildCalendarWeeks(history: ArchivedWeek[], liveWeek: DayRow[]): CalendarDay[][] {
+  const sources = new Map<string, DaySource>();
+  history.forEach((week) =>
+    week.days.forEach((row, index) => {
+      if (row.date) sources.set(row.date, { kind: 'archived', weekId: week.id, index });
+    }),
+  );
+  liveWeek.forEach((row, index) => {
+    if (row.date) sources.set(row.date, { kind: 'live', index });
+  });
+
+  const rowFor = (source: DaySource | null): DayRow | null => {
+    if (!source) return null;
+    if (source.kind === 'live') return liveWeek[source.index] ?? null;
+    return history.find((w) => w.id === source.weekId)?.days[source.index] ?? null;
+  };
+
+  const cell = (date: string): CalendarDay => {
+    const source = sources.get(date) ?? null;
+    return { date, day: DAYS_BY_JS_INDEX[new Date(`${date}T12:00:00`).getDay()], row: rowFor(source), source };
+  };
+
+  // The live week is shown exactly as it is, in its own order.
+  const livePage: CalendarDay[] = liveWeek.map((row, index) =>
+    row.date
+      ? { ...cell(row.date), row, source: { kind: 'live', index } }
+      : { date: '', day: row.day, row, source: { kind: 'live', index } },
+  );
+
+  const liveStart = liveWeek.find((row) => row.date)?.date;
+  const trackedDates = history.flatMap((w) => w.days.map((d) => d.date)).filter(Boolean).sort();
+  if (!liveStart || !trackedDates.length) return [livePage];
+
+  const earliest = trackedDates[0];
+  const pages: CalendarDay[][] = [];
+  let pageStart = addDays(new Date(`${liveStart}T12:00:00`), -7);
+  // Stop once a whole page lies before the first tracked day (and never run away on bad data).
+  while (toISODate(addDays(pageStart, 6)) >= earliest && pages.length < 520) {
+    pages.unshift(Array.from({ length: 7 }, (_, i) => cell(toISODate(addDays(pageStart, i)))));
+    pageStart = addDays(pageStart, -7);
+  }
+  return [...pages, livePage];
+}
+
+/**
  * Flatten history into one row per calendar date, newest archive wins on overlap.
  * Prevents double-counting when two archived weeks share a day.
  */
@@ -547,13 +673,37 @@ export function buildWeightAxis(values: number[]) {
 function isDayRow(value: unknown): value is DayRow {
   if (typeof value !== 'object' || value === null) return false;
   const r = value as Record<string, unknown>;
-  return typeof r.day === 'string';
+  return typeof r.day === 'string' && (ALL_DAYS as string[]).includes(r.day);
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Rebuild a stored/imported day from validated parts only: a known day name, a real
+ * YYYY-MM-DD date (or blank), and numeric fields that pass the same filter as typing.
+ * Unknown keys are dropped. A file can't smuggle text into a number field this way.
+ */
+function normalizeDayRow(raw: DayRow): DayRow {
+  const r = raw as unknown as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+  const date = text(r.date);
+  const clean = (field: keyof typeof FIELD_RULES) => cleanStoredNumber(r[field], FIELD_RULES[field]);
+  return {
+    day: raw.day,
+    date: ISO_DATE.test(date) && !Number.isNaN(new Date(`${date}T12:00:00`).getTime()) ? date : '',
+    burn: clean('burn'),
+    eat: clean('eat'),
+    protein: clean('protein'),
+    carb: clean('carb'),
+    fat: clean('fat'),
+    weight: clean('weight'),
+  };
 }
 
 /** Normalise an arbitrary stored/imported object into a valid ArchivedWeek. */
 export function migrateWeek(raw: unknown): ArchivedWeek {
   const w = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const days = Array.isArray(w.days) ? (w.days.filter(isDayRow) as DayRow[]) : [];
+  const days = Array.isArray(w.days) ? (w.days.filter(isDayRow) as DayRow[]).map(normalizeDayRow) : [];
   const summary = weekSummary(days);
   const num = (v: unknown, fallback: number | null) =>
     typeof v === 'number' && Number.isFinite(v) ? v : fallback;
@@ -589,14 +739,18 @@ export function parseStoredData(raw: unknown): StoredData | null {
   if (r.week !== undefined && !Array.isArray(r.week)) return null;
 
   const history = Array.isArray(r.history) ? r.history.map(migrateWeek) : [];
-  const week = Array.isArray(r.week) ? (r.week.filter(isDayRow) as DayRow[]) : undefined;
+  const week = Array.isArray(r.week) ? (r.week.filter(isDayRow) as DayRow[]).map(normalizeDayRow) : undefined;
   const weekStartDay = (ALL_DAYS as string[]).includes(r.weekStartDay as string)
     ? (r.weekStartDay as WeekStartDay)
     : undefined;
   const rawGoal = (typeof r.goal === 'object' && r.goal !== null ? r.goal : {}) as Record<string, unknown>;
   const goal: Goal = {
-    targetWeight: typeof rawGoal.targetWeight === 'string' ? rawGoal.targetWeight : '',
-    weeklyRate: typeof rawGoal.weeklyRate === 'string' ? rawGoal.weeklyRate : DEFAULT_GOAL.weeklyRate,
+    targetWeight:
+      typeof rawGoal.targetWeight === 'string' ? cleanStoredNumber(rawGoal.targetWeight, GOAL_RULES.targetWeight) : '',
+    weeklyRate:
+      typeof rawGoal.weeklyRate === 'string'
+        ? cleanStoredNumber(rawGoal.weeklyRate, GOAL_RULES.weeklyRate)
+        : DEFAULT_GOAL.weeklyRate,
   };
   const archiveViewMode: ArchiveViewMode | undefined =
     r.archiveViewMode === 'weekly' || r.archiveViewMode === 'monthly'

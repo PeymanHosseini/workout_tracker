@@ -15,7 +15,7 @@ export function KpiCard({
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4" title={hint}>
+    <div className="surface p-4" title={hint}>
       <div className="mb-1 text-xs font-medium uppercase tracking-widest text-zinc-500">{label}</div>
       <div className={`text-3xl font-bold tabular-nums ${color ?? 'text-zinc-900 dark:text-zinc-100'}`}>
         {value}
@@ -93,6 +93,19 @@ export function BackupNotice({ days, onExport }: { days: number | null; onExport
       <Btn size="sm" onClick={onExport}>
         {t('backup.action')}
       </Btn>
+    </div>
+  );
+}
+
+/** Placeholder shown while the user's data loads — shaped like the home screen, no text. */
+export function AppSkeleton() {
+  const block = 'surface animate-pulse';
+  return (
+    // Fades in only if loading takes a moment, so a fast load doesn't flash it.
+    <div aria-busy="true" aria-live="polite" className="mx-auto w-full max-w-3xl space-y-5 animate-[fade-in_200ms_150ms_both]">
+      <div className={`${block} h-32`} />
+      <div className={`${block} h-80`} />
+      <div className={`${block} h-36`} />
     </div>
   );
 }

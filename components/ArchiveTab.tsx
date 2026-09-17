@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { fmt, fmtSigned, toNum } from '../lib/calc';
 import type { ArchiveViewMode, DayPatch, DayRow, DisplayPeriod } from '../lib/types';
 import { useT } from '../lib/i18n-context';
+import { FIELD_RULES } from '../lib/constants';
+import { NumberInput } from './NumberInput';
 import type { Translate } from '../lib/i18n';
 import { Btn, EmptyState } from './ui';
 
@@ -81,7 +83,7 @@ export function ArchiveTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+          <div className="surface inline-flex overflow-hidden rounded-lg">
             <button
               type="button"
               onClick={() => onSetViewMode('weekly')}
@@ -101,7 +103,7 @@ export function ArchiveTab({
       </div>
 
       {compareData && (
-        <div className="rounded-xl border border-blue-300 dark:border-blue-900/50 bg-white dark:bg-zinc-900 p-5">
+        <div className="surface border-blue-300 p-5 dark:border-blue-900/50">
           <div className="mb-4 flex items-center justify-between">
             <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">
               {t('archive.comparing', { a: compareData.a.label, b: compareData.b.label })}
@@ -239,7 +241,7 @@ function PeriodCard({
   const { t } = useT();
   return (
     <div
-      className={`overflow-hidden rounded-xl border ${nested ? 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40' : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'}`}
+      className={`overflow-hidden ${nested ? 'rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40' : 'surface'}`}
     >
       <div
         onClick={onToggle}
@@ -359,16 +361,13 @@ function DayTable({
 
             const cell = (field: EditableField) =>
               isEditing ? (
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step={field === 'weight' ? '0.1' : undefined}
-                  min={0}
+                <NumberInput
+                  rule={FIELD_RULES[field]}
                   value={r[field]}
                   placeholder="—"
                   autoFocus={field === 'burn'}
                   onKeyDown={onKeyDown}
-                  onChange={(e) => setEditing({ index: idx, draft: { ...r, [field]: e.target.value } })}
+                  onValueChange={(value) => setEditing({ index: idx, draft: { ...r, [field]: value } })}
                   className={editInputClass}
                 />
               ) : (

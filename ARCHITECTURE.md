@@ -50,7 +50,10 @@ weeks, and would work in an iOS app.
 | `app/auth/confirm/route.ts` | Where the emailed sign-in **link** lands |
 | `middleware.ts` | Refreshes the session cookie on every request; redirects signed-out visitors |
 | `components/TrackerApp.tsx` | Holds all state, loads/saves, header, tab switching |
-| `components/WeekTab.tsx` | Today's entry card, the other days, week charts |
+| `components/WeekTab.tsx` | Home: swipeable week calendar (‹ › or swipe), editor for the selected day — current or archived — and the visible week's summary |
+| `components/WeekCharts.tsx` | This week's charts and macro averages (on the Trends tab) |
+| `components/NumberInput.tsx` | Every number box. A text input that only ever holds digits and one decimal point |
+| `components/Dropdown.tsx` | Select that opens under its button; rendered into `<body>` so the panel can't clip it |
 | `components/ArchiveTab.tsx` | Past weeks/months, editing an archived day, comparing |
 | `components/TrendsTab.tsx` | Long-run stats and charts |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |
@@ -200,6 +203,9 @@ select count(*) from auth.users;
 | Empty app after signing in | The store returned nothing | `lib/supabase-store.ts` `load()`, then check rows in psql |
 | Correct code accepted, but bounced back to `/login` | Browser and server disagree on the session cookie name | `lib/supabase/cookie.ts` — one pinned name must be used by all three clients |
 | Dashboard 500s or fails right after sign-in | A browser-only API (`window`, `localStorage`) touched while the server renders | The component body — move it into `useEffect` or guard with `typeof window === 'undefined'` |
+| A number box won't accept what you type | Browser-specific `type="number"` behaviour | Use `NumberInput`; check `sanitizeNumber` in `lib/calc.ts` |
+| A red outline around a number | Value outside `FIELD_RULES` (e.g. weight under 20) — it isn't saved until valid | `lib/constants.ts` |
+| `JWT issued at future` in the browser | The API briefly rejected a just-issued token | `readRowsWithRetry` in `lib/supabase-store.ts` retries the first load |
 | An imported backup's current week is ignored | `rowHasData` counts a *date* as data, and fresh weeks are pre-dated | Use `rowHasValues` for "is this week empty?" checks |
 | No sign-in email arrives | Locally none is sent — it's captured, not delivered | http://127.0.0.1:54324 |
 | "row-level security policy" error | Writing a row whose `user_id` isn't you | The policy in `supabase/migrations/` |

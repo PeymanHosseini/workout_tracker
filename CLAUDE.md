@@ -57,7 +57,11 @@ The app is intentionally split so logic is testable without React:
 app/page.tsx              → renders <TrackerApp/>
 components/
   TrackerApp.tsx          → state, localStorage persistence, header actions, tab routing
-  WeekTab.tsx             → today-first entry (today card + collapsed days, optional table view)
+  WeekTab.tsx             → home: swipeable week calendar, editor for the selected day (live or
+                            archived), summary of the visible week, archive action
+  WeekCharts.tsx          → the current week's charts + macro averages (shown on Trends)
+  Dropdown.tsx            → custom select that opens under its button (portalled to <body>)
+  NumberInput.tsx         → the only number box: text input filtered by sanitizeNumber
   GoalCard.tsx            → target weight, progress bar, measured rate, projected date
   ArchiveTab.tsx          → archived weeks/months list, editable days, compare table
   TrendsTab.tsx           → trend KPIs (incl. estimated TDEE, streak) + charts
@@ -131,8 +135,26 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   Add the key to `en` in `lib/i18n.ts` first; TypeScript then forces `de`, `es` and `tr` to define it.
 - **Colours always come in pairs**: a light value plus a `dark:` variant. Chart colours read CSS
   variables (`--chart-grid`, `--tooltip-bg`, …) defined in `globals.css`, so Recharts follows too.
-- Anything derived from "now", and any `window`/`localStorage` access, must happen after mount —
-  the signed-in page is server-rendered, where neither exists.
+- **Cards and floating chrome use the shared classes** in `globals.css` — `surface` (cards),
+  `chrome` (header), `sheet` (slide-over), `popover`, `track`/`thumb` (segmented controls),
+  `field` (inputs). Don't hand-roll `bg-white dark:bg-zinc-900` on a new card: glass mode
+  (`html.glass`, a device-local preview toggled in Settings) restyles these classes only.
+- The page colour belongs on `<html>` (it shows when you scroll past either end), and `dark:`
+  utilities can't target `<html>` itself — set it with `html.dark { … }` in `globals.css`.
+  Overscroll bounce is disabled (`overscroll-behavior-y: none`) so no flat band shows past the
+  ends; the header (`.chrome`) is clear at the top and frosts via `data-scrolled` once you scroll.
+- Header + main sit inside `.app-page`, which scales/blurs back (`.is-behind`) while the settings
+  panel is open. Anything `position: fixed` (the colour wash, the panel, toasts, dropdown lists)
+  must stay **outside** it — a transformed ancestor re-anchors fixed positioning.
+- Motion uses the `ease-sheet` curve and the `animate-*` keyframes in `tailwind.config.ts`;
+  `prefers-reduced-motion` switches it all off. Don't animate the background wash — every frosted
+  surface would have to re-blur on each frame.
+- The signed-in page is server-rendered, where `window`/`localStorage` don't exist. `TrackerApp`
+  therefore renders `<AppSkeleton/>` until the user's data has loaded, and only then the screens —
+  so code inside the screens runs client-only and can read the clock directly (`WeekTab` starts on
+  today). Don't render real content before load: the defaults (first weekday, English, 'system'
+  theme) would flash. Likewise `applyTheme` waits for load; the inline script in the layout has
+  already applied the stored theme.
 
 ## Invariants — do not break these
 
@@ -151,6 +173,18 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
    (`estimateTdee` needs 10+ intake days, `weightSlopePerWeek` 3 weigh-ins spanning a week).
 7. Trends read `collectDailyRowsWithLive(history, week)` so the **current week counts too**;
    an archived day wins over a live row for the same date.
+8. The home calendar is `buildCalendarWeeks(history, week)`: calendar-aligned 7-day pages ending
+   with the live week. Each `CalendarDay` carries a `source` (live index, or archived week id +
+   index) so edits are written back to where the day lives; `source: null` = never tracked
+   (read-only). Older archives can start on a different weekday — never page by archive.
+9. **Numbers are validated at every boundary**, all driven by `FIELD_RULES`/`GOAL_RULES` in
+   `constants.ts` (which mirror the DB check constraints):
+   - typing → `<NumberInput>` runs `sanitizeNumber` (digits + one decimal point; comma, Persian
+     and full-width digits accepted). Never use `type="number"` — browsers disagree about it.
+   - import/stored data → `cleanStoredNumber` accepts only values that already are plain numbers
+     and blanks the rest (never "cleans" `-5` into `5`); day names and dates are validated too.
+   - writes → `dayRowToEntry` holds back out-of-range values (e.g. weight "7" mid-typing), since
+     the DB would refuse them and stall the sync.
 
 ## Gotchas
 
@@ -164,6 +198,6 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   (see `useEffect(() => setToday(todayISO()))` in `WeekTab`) — the server and the browser can sit
   in different timezones, which would otherwise be a hydration mismatch.
 - There are no tests yet. If you add logic to `lib/calc.ts`, it's pure and easy to unit-test.
-- The repo lives under `~/Desktop`, which is **iCloud-synced**. `tsc`, `npm install` and the dev
-  server's cache can stall for minutes waiting on file downloads (and webpack logs "Unknown system
-  error -35"). A slow command with near-zero CPU is this, not a hang in the code.
+- **Keep the repo out of iCloud-synced folders** (Desktop/Documents). It used to live on the
+  Desktop, where `tsc` took 5 minutes of mostly waiting on file downloads and webpack logged
+  "Unknown system error -35". It now lives in `~/Projects/cut-tracker`.

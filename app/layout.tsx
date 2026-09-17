@@ -16,6 +16,7 @@ try {
   var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  document.documentElement.classList.toggle('glass', localStorage.getItem('cut-tracker-glass') === '1');
 } catch (e) {}
 `;
 

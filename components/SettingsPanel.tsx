@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ALL_DAYS, LANGUAGES, THEMES } from '../lib/constants';
 import { useT } from '../lib/i18n-context';
+import { Dropdown } from './Dropdown';
 import type { ArchiveViewMode, Language, ThemeMode, WeekStartDay } from '../lib/types';
 
 /* ---------- small building blocks ---------- */
@@ -36,18 +37,18 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   return (
     <section>
       <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">{title}</h3>
-      <div className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="surface divide-y divide-zinc-200/80 overflow-hidden dark:divide-zinc-800/80">
         {children}
       </div>
     </section>
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Row({ label, hint, children }: { label: React.ReactNode; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-3">
       <div className="min-w-0">
-        <p className="text-sm font-medium">{label}</p>
+        <div className="text-sm font-medium">{label}</div>
         {hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
       </div>
       <div className="shrink-0">{children}</div>
@@ -96,13 +97,16 @@ function Segmented<T extends string>({
   value,
   options,
   onChange,
+  compactOnPhone = false,
 }: {
   value: T;
   options: Array<{ value: T; label: string; icon?: React.ReactNode }>;
   onChange: (value: T) => void;
+  /** On phone widths show only the icons (labels stay for screen readers). */
+  compactOnPhone?: boolean;
 }) {
   return (
-    <div className="inline-flex rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800">
+    <div className="track inline-flex rounded-xl p-1">
       {options.map((option) => (
         <button
           key={option.value}
@@ -111,42 +115,37 @@ function Segmented<T extends string>({
           aria-pressed={value === option.value}
           className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-all ${
             value === option.value
-              ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-950 dark:text-zinc-100'
+              ? 'thumb text-zinc-900 dark:text-zinc-100'
               : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
           }`}
         >
           {option.icon}
-          {option.label}
+          <span className={compactOnPhone && option.icon ? 'sr-only sm:not-sr-only' : undefined}>{option.label}</span>
         </button>
       ))}
     </div>
   );
 }
 
-function Select<T extends string>({
-  value,
-  options,
-  onChange,
-  label,
-}: {
-  value: T;
-  options: Array<{ value: T; label: string }>;
-  onChange: (value: T) => void;
-  label: string;
-}) {
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (on: boolean) => void; label: string }) {
   return (
-    <select
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
       aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value as T)}
-      className="rounded-lg border border-zinc-200 bg-zinc-50 py-1.5 pl-3 pr-8 text-sm text-zinc-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+      onClick={() => onChange(!checked)}
+      className={`relative h-7 w-12 rounded-full transition-colors duration-300 ease-sheet ${
+        checked ? 'bg-gradient-to-r from-blue-500 to-violet-500' : 'bg-zinc-300 dark:bg-zinc-700'
+      }`}
     >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+      <span
+        aria-hidden
+        className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-300 ease-sheet ${
+          checked ? 'translate-x-5' : 'translate-x-0'
+        }`}
+      />
+    </button>
   );
 }
 
@@ -159,6 +158,8 @@ function Select<T extends string>({
 export function SettingsPanel({
   open,
   onClose,
+  glass,
+  onGlassChange,
   email,
   weekStartDay,
   archiveViewMode,
@@ -179,6 +180,8 @@ export function SettingsPanel({
 }: {
   open: boolean;
   onClose: () => void;
+  glass: boolean;
+  onGlassChange: (on: boolean) => void;
   email?: string;
   weekStartDay: WeekStartDay;
   archiveViewMode: ArchiveViewMode;
@@ -210,7 +213,11 @@ export function SettingsPanel({
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
+    const previousPadding = document.body.style.paddingRight;
+    // Hiding the scrollbar would otherwise shift the whole page sideways as the panel opens.
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
     document.body.style.overflow = 'hidden';
+    if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
     closeRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -221,6 +228,7 @@ export function SettingsPanel({
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPadding;
       previouslyFocused?.focus?.();
     };
   }, [open, onClose]);
@@ -249,14 +257,14 @@ export function SettingsPanel({
     >
       <div
         onClick={onClose}
-        className={`absolute inset-0 bg-zinc-950/40 backdrop-blur-sm transition-opacity duration-200 ${
+        className={`sheet-backdrop absolute inset-0 bg-zinc-950/30 transition-opacity duration-500 ease-sheet dark:bg-black/55 ${
           open ? 'opacity-100' : 'opacity-0'
         }`}
       />
 
       <aside
-        className={`absolute inset-y-0 right-0 flex w-full flex-col bg-zinc-50 shadow-2xl transition-transform duration-300 ease-out dark:bg-zinc-950 sm:max-w-md sm:rounded-l-3xl sm:border-l sm:border-zinc-200 sm:dark:border-zinc-800 ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`sheet absolute inset-y-0 right-0 flex w-[calc(100%-2.5rem)] flex-col rounded-l-3xl border-l border-zinc-200 shadow-2xl will-change-transform transition-transform duration-500 ease-sheet dark:border-zinc-800 sm:w-full sm:max-w-md ${
+          open ? 'translate-x-0' : 'translate-x-[calc(100%+2rem)]'
         }`}
       >
         <header className="flex items-center justify-between px-5 pb-2 pt-5">
@@ -274,9 +282,16 @@ export function SettingsPanel({
           </button>
         </header>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-2">
+        <div
+          key={open ? 'open' : 'closed'}
+          className={`flex-1 space-y-6 overflow-y-auto px-5 pb-8 pt-2 ${
+            open
+              ? '[&>*]:animate-fade-up [&>*:nth-child(2)]:[animation-delay:60ms] [&>*:nth-child(3)]:[animation-delay:120ms] [&>*:nth-child(4)]:[animation-delay:180ms]'
+              : ''
+          }`}
+        >
           {email && (
-            <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex items-center gap-3 surface p-4">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-base font-semibold uppercase text-white">
                 {email[0]}
               </div>
@@ -290,6 +305,7 @@ export function SettingsPanel({
           <Group title={t('settings.preferences')}>
             <Row label={t('settings.appearance')}>
               <Segmented
+                compactOnPhone
                 value={theme}
                 onChange={onThemeChange}
                 options={THEMES.map((mode) => ({
@@ -309,8 +325,21 @@ export function SettingsPanel({
                 }))}
               />
             </Row>
+            <Row
+              label={
+                <span className="inline-flex items-center gap-2">
+                  {t('settings.glass')}
+                  <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                    {t('settings.preview')}
+                  </span>
+                </span>
+              }
+              hint={t('settings.glassHint')}
+            >
+              <Switch checked={glass} onChange={onGlassChange} label={t('settings.glass')} />
+            </Row>
             <Row label={t('settings.language')}>
-              <Select
+              <Dropdown
                 label={t('settings.language')}
                 value={language}
                 onChange={onLanguageChange}
@@ -318,7 +347,7 @@ export function SettingsPanel({
               />
             </Row>
             <Row label={t('settings.week')} hint={t('settings.weekHint')}>
-              <Select
+              <Dropdown
                 label={t('settings.week')}
                 value={weekStartDay}
                 onChange={onWeekStartChange}
