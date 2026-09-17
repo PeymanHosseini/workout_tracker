@@ -1,0 +1,10 @@
+# Keep the build context small — these are rebuilt inside the image or irrelevant to it.
+node_modules
+.next
+.git
+.env*
+supabase/.branches
+supabase/.temp
+exported-assets
+*.tsbuildinfo
+.DS_Store
