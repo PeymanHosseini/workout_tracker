@@ -409,16 +409,13 @@ export function TrackerApp() {
         {backupIsStale && <BackupNotice days={backupAgeDays} onExport={exportBackup} />}
 
         {tab === 'week' && (
-          <>
-            <GoalCard goal={goal} progress={goalStats} onChange={setGoal} />
-            <WeekTab
-              week={week}
-              weekRangeLabel={weekRangeLabel}
-              summary={summary}
-              defColor={defColor}
-              onUpdateRow={updateRow}
-            />
-          </>
+          <WeekTab
+            week={week}
+            weekRangeLabel={weekRangeLabel}
+            summary={summary}
+            defColor={defColor}
+            onUpdateRow={updateRow}
+          />
         )}
 
         {tab === 'archive' && (
@@ -448,16 +445,19 @@ export function TrackerApp() {
         )}
 
         {tab === 'trends' && (
-          <TrendsTab
-            archiveViewMode={archiveViewMode}
-            hasPeriods={displayPeriods.length > 0}
-            trendStats={trendStats}
-            trendChartData={trendChartData}
-            dailyWeightData={dailyWeightData}
-            weightAxis={weightAxis}
-            defColor={defColor}
-            onSetViewMode={changeViewMode}
-          />
+          <>
+            <GoalCard goal={goal} progress={goalStats} onChange={setGoal} />
+            <TrendsTab
+              archiveViewMode={archiveViewMode}
+              hasPeriods={displayPeriods.length > 0}
+              trendStats={trendStats}
+              trendChartData={trendChartData}
+              dailyWeightData={dailyWeightData}
+              weightAxis={weightAxis}
+              defColor={defColor}
+              onSetViewMode={changeViewMode}
+            />
+          </>
         )}
       </main>
 
