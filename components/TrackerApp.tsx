@@ -35,6 +35,7 @@ import {
   updateArchivedDay,
   weekSummary,
 } from '../lib/calc';
+import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
 import type { ArchivedWeek, ArchiveViewMode, DayPatch, DayRow, Goal, Tab, WeekStartDay } from '../lib/types';
 import { BackupNotice, Btn, Toast } from './ui';
@@ -51,10 +52,12 @@ const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald
 export function TrackerApp({
   store = localStore,
   account,
+  syncStatus,
 }: {
   store?: TrackerStore;
   /** Present when signed in; absent for the local-only build. */
   account?: { email: string; onSignOut: () => void };
+  syncStatus?: SyncStatus;
 } = {}) {
   const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(DEFAULT_WEEK_START);
   const [archiveViewMode, setArchiveViewMode] = useState<ArchiveViewMode>('weekly');
@@ -353,6 +356,20 @@ export function TrackerApp({
         <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-4">
             <span className="text-base font-bold tracking-tight">Cut Tracker</span>
+            {syncStatus && syncStatus !== 'synced' && (
+              <span
+                title={
+                  syncStatus === 'offline'
+                    ? 'Saved on this device — will sync when you’re back online'
+                    : 'Saving…'
+                }
+                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  syncStatus === 'offline' ? 'bg-amber-950 text-amber-400' : 'bg-zinc-800 text-zinc-400'
+                }`}
+              >
+                {syncStatus === 'offline' ? 'Offline' : 'Saving…'}
+              </span>
+            )}
             <nav className="flex gap-1">
               {(['week', 'archive', 'trends'] as Tab[]).map((t) => (
                 <button key={t} onClick={() => setTab(t)} className={tabClass(t)}>

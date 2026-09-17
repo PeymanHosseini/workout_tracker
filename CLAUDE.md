@@ -66,6 +66,7 @@ components/
 lib/
   types.ts               → all shared types
   storage.ts             → TrackerStore interface + localStore (the persistence boundary)
+  offline-store.ts       → wraps a store with a local cache + retry, so the app works offline
   sync.ts                → pure snapshot ⇄ database-row mapping
   supabase-store.ts      → TrackerStore backed by Postgres (per-user rows)
   supabase/              → browser + server clients
@@ -108,6 +109,12 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   tracked, never 0), `archived_weeks` holds week boundaries only, `profiles` holds goal + settings.
   Averages are **always recomputed** by `lib/calc.ts` — never read back from storage.
 - The `service_role` key must never appear in client code or the repo.
+- **Offline**: `createOfflineStore` writes every save to a per-user `localStorage` cache first,
+  then to Postgres; a failed write is retried on the browser's `online` event. Saves coalesce to
+  the latest snapshot (last write wins — fine for one owner, but a device that was offline will
+  overwrite newer server data; per-day merging is the fix when that matters). `load` throws when
+  the server is unreachable **and** there's no cache, so the app blocks saving instead of
+  overwriting real rows with an empty snapshot. Signing out clears the cache.
 
 ## Invariants — do not break these
 
