@@ -22,8 +22,9 @@ const inputClassLg =
 
 type EntryField = (typeof NUMERIC_FIELDS)[number] | 'weight';
 
-/** Entry order: calories, then macros, then the scale. */
-const ENTRY_FIELDS: EntryField[] = [...NUMERIC_FIELDS, 'weight'];
+/** Calories on one row, macros on the next; weight is asked for separately. */
+const CALORIE_FIELDS = NUMERIC_FIELDS.filter((f) => f === 'burn' || f === 'eat');
+const MACRO_FIELDS = NUMERIC_FIELDS.filter((f) => f !== 'burn' && f !== 'eat');
 
 const FIELD_LABELS: Record<EntryField, string> = {
   burn: 'Burn kcal',
@@ -54,23 +55,54 @@ function DayFields({
   size: 'sm' | 'lg';
   onUpdateRow: (index: number, field: keyof DayRow, value: string) => void;
 }) {
+  // Weigh-ins are occasional, so the field stays out of the way until asked for.
+  const [showWeight, setShowWeight] = useState(row.weight !== '');
+
+  const field = (name: EntryField) => (
+    <label key={name} className="block">
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{FIELD_LABELS[name]}</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step={name === 'weight' ? '0.1' : undefined}
+        value={row[name]}
+        onChange={(e) => onUpdateRow(index, name, e.target.value)}
+        placeholder="—"
+        className={size === 'lg' ? inputClassLg : inputClass}
+      />
+    </label>
+  );
+
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {ENTRY_FIELDS.map((field) => (
-        <label key={field} className="block">
-          <span className="mb-1 block text-[11px] uppercase tracking-widest text-zinc-500">{FIELD_LABELS[field]}</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step={field === 'weight' ? '0.1' : undefined}
-            value={row[field]}
-            onChange={(e) => onUpdateRow(index, field, e.target.value)}
-            placeholder="—"
-            className={size === 'lg' ? inputClassLg : inputClass}
-          />
-        </label>
-      ))}
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">{CALORIE_FIELDS.map(field)}</div>
+      <div className="grid grid-cols-3 gap-3">{MACRO_FIELDS.map(field)}</div>
+
+      {showWeight ? (
+        <div className="grid grid-cols-2 gap-3">
+          {field('weight')}
+          {row.weight === '' && (
+            <div className="flex items-end">
+              <button
+                type="button"
+                onClick={() => setShowWeight(false)}
+                className="pb-2 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowWeight(true)}
+          className="rounded-lg border border-dashed border-zinc-700 px-3 py-2 text-xs text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+        >
+          + Add weigh-in
+        </button>
+      )}
     </div>
   );
 }
