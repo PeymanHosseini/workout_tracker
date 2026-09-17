@@ -18,12 +18,13 @@ export const ALL_DAYS: WeekStartDay[] = [
 
 export const DEFAULT_WEEK_START: WeekStartDay = 'Monday';
 
+/** Entry order of the numeric inputs on the Week tab (also drives its table headers). */
 export const NUMERIC_FIELDS: Array<keyof Pick<DayRow, 'burn' | 'eat' | 'protein' | 'carb' | 'fat'>> = [
   'burn',
   'eat',
-  'protein',
   'carb',
   'fat',
+  'protein',
 ];
 
 export const CHART_COLORS = {

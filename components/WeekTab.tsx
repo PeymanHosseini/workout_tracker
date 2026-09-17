@@ -20,10 +20,12 @@ const inputClass =
 const FIELD_LABELS: Record<(typeof NUMERIC_FIELDS)[number], string> = {
   burn: 'Burn kcal',
   eat: 'Eat kcal',
-  protein: 'Protein g',
   carb: 'Carbs g',
   fat: 'Fat g',
+  protein: 'Protein g',
 };
+
+const TABLE_HEADERS = ['Day', 'Date', ...NUMERIC_FIELDS.map((f) => FIELD_LABELS[f]), 'Deficit', 'Weight kg'];
 
 export function WeekTab({
   week,
@@ -85,13 +87,11 @@ export function WeekTab({
         <table className="w-full border-collapse text-sm" style={{ minWidth: 860 }}>
           <thead>
             <tr className="bg-zinc-900 text-xs uppercase tracking-widest text-zinc-500">
-              {['Day', 'Date', 'Burn kcal', 'Eat kcal', 'Protein g', 'Carbs g', 'Fat g', 'Deficit', 'Weight kg'].map(
-                (h) => (
-                  <th key={h} className="px-3 py-3 text-left font-semibold">
-                    {h}
-                  </th>
-                ),
-              )}
+              {TABLE_HEADERS.map((h) => (
+                <th key={h} className="px-3 py-3 text-left font-semibold">
+                  {h}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
