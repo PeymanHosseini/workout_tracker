@@ -10,11 +10,11 @@ import {
   buildWeeklyPeriods,
   buildWeightAxis,
   changeWeekStartDay,
+  currentWeekRows,
   collectDailyRowsWithLive,
   defaultWeek,
   expectedFatLossKg,
   fmtDate,
-  getLastFilledWeight,
   groupWeeksByMonth,
   mergeHistory,
   movingAverage,
@@ -37,23 +37,23 @@ import { WeekTab } from './WeekTab';
 import { ArchiveTab } from './ArchiveTab';
 import { TrendsTab, type DailyWeightPoint, type TrendPoint } from './TrendsTab';
 
+const menuItemClass =
+  'w-full rounded-md px-2 py-1.5 text-left text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100';
+
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-400' : 'text-red-400');
 
 export function TrackerApp() {
   const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(DEFAULT_WEEK_START);
   const [archiveViewMode, setArchiveViewMode] = useState<ArchiveViewMode>('weekly');
-  const [week, setWeek] = useState<DayRow[]>(defaultWeek(DEFAULT_WEEK_START));
+  const [week, setWeek] = useState<DayRow[]>(() => currentWeekRows(DEFAULT_WEEK_START));
   const [history, setHistory] = useState<ArchivedWeek[]>([]);
   const [tab, setTab] = useState<Tab>('week');
   const [openPeriods, setOpenPeriods] = useState<Set<string>>(new Set());
   const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
   const [toast, setToast] = useState({ msg: '', visible: false });
-  const [weekStartMenuOpen, setWeekStartMenuOpen] = useState(false);
-  const [fillMenuOpen, setFillMenuOpen] = useState(false);
-  const [fillDateValue, setFillDateValue] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const weekStartMenuRef = useRef<HTMLDivElement | null>(null);
-  const fillMenuRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const hasLoaded = useRef(false);
   const toastTimer = useRef<number | null>(null);
   const saveTimer = useRef<number | null>(null);
@@ -67,7 +67,9 @@ export function TrackerApp() {
         const savedStartDay = parsed.weekStartDay ?? DEFAULT_WEEK_START;
         setWeekStartDay(savedStartDay);
         setArchiveViewMode(parsed.archiveViewMode ?? 'weekly');
-        setWeek(reorderWeekRows(parsed.week ?? defaultWeek(savedStartDay), savedStartDay));
+        setWeek(
+          parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay),
+        );
         setHistory(sortHistoryByDate(parsed.history ?? []));
       }
     } catch {
@@ -100,8 +102,7 @@ export function TrackerApp() {
   useEffect(() => {
     function onClickOutside(event: MouseEvent) {
       const target = event.target as Node;
-      if (weekStartMenuRef.current && !weekStartMenuRef.current.contains(target)) setWeekStartMenuOpen(false);
-      if (fillMenuRef.current && !fillMenuRef.current.contains(target)) setFillMenuOpen(false);
+      if (menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false);
     }
     document.addEventListener('mousedown', onClickOutside);
     return () => document.removeEventListener('mousedown', onClickOutside);
@@ -116,7 +117,7 @@ export function TrackerApp() {
   function handleWeekStartChange(nextStartDay: WeekStartDay) {
     setWeekStartDay(nextStartDay);
     setWeek((prev) => changeWeekStartDay(prev, nextStartDay));
-    setWeekStartMenuOpen(false);
+    setMenuOpen(false);
     showToast(`Week now starts on ${nextStartDay}.`);
   }
 
@@ -199,18 +200,7 @@ export function TrackerApp() {
     setWeek((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   }
 
-  function applyFillDates() {
-    const base = new Date(`${fillDateValue}T12:00:00`);
-    if (Number.isNaN(base.getTime())) {
-      showToast('Pick a valid start date first.');
-      return;
-    }
-    setWeek((prev) => prev.map((row, i) => ({ ...row, date: toISODate(addDays(base, i)) })));
-    setFillMenuOpen(false);
-    showToast('Dates filled.');
-  }
-
-  function archiveWeek(advance: boolean) {
+  function archiveWeek() {
     if (!week.some(rowHasData)) {
       showToast('Add some data before archiving.');
       return;
@@ -223,28 +213,23 @@ export function TrackerApp() {
     setOpenPeriods(new Set());
     setCompareIds(null);
 
-    if (advance) {
-      const lastWeight = getLastFilledWeight(item.days);
-      const lastDate = item.days[item.days.length - 1]?.date;
-      const fresh = defaultWeek(weekStartDay);
-      if (lastDate) {
-        const start = addDays(new Date(`${lastDate}T12:00:00`), 1);
-        fresh.forEach((row, i) => {
-          row.date = toISODate(addDays(start, i));
-        });
-      }
-      if (lastWeight) fresh[0].weight = lastWeight;
-      setWeek(fresh);
-      showToast('Archived. Next week started.');
-    } else {
-      showToast('Week archived and added by date.');
+    const lastDate = item.days[item.days.length - 1]?.date;
+    const fresh = defaultWeek(weekStartDay);
+    if (lastDate) {
+      const start = addDays(new Date(`${lastDate}T12:00:00`), 1);
+      fresh.forEach((row, i) => {
+        row.date = toISODate(addDays(start, i));
+      });
     }
+    setWeek(fresh);
+    showToast('Archived. Next week started.');
   }
 
   function resetWeek() {
     if (!window.confirm('Reset current week? All unsaved data will be lost.')) return;
-    setWeek(defaultWeek(weekStartDay));
-    showToast('Week reset.');
+    setWeek(currentWeekRows(weekStartDay));
+    setMenuOpen(false);
+    showToast('Week reset to this week.');
   }
 
   function deleteArchivedWeek(id: string) {
@@ -271,6 +256,7 @@ export function TrackerApp() {
 
   function exportBackup() {
     download(`cut-tracker-full-${toISODate(new Date())}.json`, { weekStartDay, archiveViewMode, week, history });
+    setMenuOpen(false);
     showToast('Full backup exported.');
   }
 
@@ -344,73 +330,56 @@ export function TrackerApp() {
             </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative" ref={weekStartMenuRef}>
-              <button
-                type="button"
-                onClick={() => setWeekStartMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-100 transition-colors hover:bg-zinc-800"
-              >
-                Start: {weekStartDay}
-                <svg className={`h-4 w-4 transition-transform ${weekStartMenuOpen ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-              {weekStartMenuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-44 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
-                  {ALL_DAYS.map((day) => (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() => handleWeekStartChange(day)}
-                      className={`block w-full px-3 py-2 text-left text-sm transition-colors ${
-                        weekStartDay === day ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-300 hover:bg-zinc-800/80'
-                      }`}
-                    >
-                      {day}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <Btn size="sm" variant="primary" onClick={() => archiveWeek(false)}>
+          <div className="flex items-center gap-2">
+            <Btn size="sm" variant="primary" onClick={archiveWeek} title="Archive this week and start the next one">
               Archive Week
             </Btn>
-            <Btn size="sm" onClick={() => archiveWeek(true)} title="Archive and pre-fill next week's dates">
-              Archive &amp; Next
-            </Btn>
 
-            <div className="relative" ref={fillMenuRef}>
-              <Btn size="sm" onClick={() => setFillMenuOpen((prev) => !prev)}>
-                Fill Dates
+            <div className="relative" ref={menuRef}>
+              <Btn size="sm" onClick={() => setMenuOpen((prev) => !prev)} title="Settings, backup and reset">
+                <span className="text-base leading-none">⋯</span>
               </Btn>
-              {fillMenuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-zinc-800 bg-zinc-900 p-3 shadow-2xl">
-                  <label className="mb-1 block text-xs text-zinc-400">{weekStartDay} (week start) date</label>
-                  <input
-                    type="date"
-                    value={fillDateValue}
-                    onChange={(e) => setFillDateValue(e.target.value)}
-                    className="mb-2 w-full rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-sm text-zinc-100 focus:border-blue-500 focus:outline-none"
-                  />
-                  <Btn size="sm" variant="primary" onClick={applyFillDates} className="w-full justify-center">
-                    Apply to week
-                  </Btn>
+              {menuOpen && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-zinc-800 bg-zinc-900 p-2 shadow-2xl">
+                  <p className="px-2 pb-1.5 pt-1 text-[11px] uppercase tracking-widest text-zinc-500">
+                    Week starts on
+                  </p>
+                  <div className="mb-2 grid grid-cols-2 gap-1">
+                    {ALL_DAYS.map((day) => (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => handleWeekStartChange(day)}
+                        className={`rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                          weekStartDay === day
+                            ? 'bg-zinc-800 text-zinc-100'
+                            : 'text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-200'
+                        }`}
+                      >
+                        {day}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-0.5 border-t border-zinc-800 pt-2">
+                    <button type="button" onClick={exportBackup} className={menuItemClass}>
+                      Export all data
+                    </button>
+                    <label className={`${menuItemClass} block cursor-pointer`}>
+                      Import backup
+                      <input type="file" accept=".json,application/json" className="hidden" onChange={importBackup} />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={resetWeek}
+                      className={`${menuItemClass} text-red-400 hover:bg-red-950/60`}
+                    >
+                      Reset current week
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
-
-            <Btn size="sm" onClick={exportBackup}>
-              Export All
-            </Btn>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700">
-              Import
-              <input type="file" accept=".json,application/json" className="hidden" onChange={importBackup} />
-            </label>
-            <Btn size="sm" variant="danger" onClick={resetWeek}>
-              Reset
-            </Btn>
           </div>
         </div>
       </header>

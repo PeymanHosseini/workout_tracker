@@ -1,4 +1,4 @@
-import { ALL_DAYS, KCAL_PER_KG } from './constants';
+import { ALL_DAYS, DAYS_BY_JS_INDEX, KCAL_PER_KG } from './constants';
 import type {
   ArchivedWeek,
   ArchiveViewMode,
@@ -21,6 +21,25 @@ export function emptyRow(day: WeekStartDay): DayRow {
 
 export function defaultWeek(startDay: WeekStartDay): DayRow[] {
   return getOrderedDays(startDay).map((day) => emptyRow(day));
+}
+
+/** Local "today" as YYYY-MM-DD. */
+export function todayISO(now: Date = new Date()): string {
+  return toISODate(now);
+}
+
+/** First day of the week containing `date`, for the configured start day (noon-anchored). */
+export function startOfWeek(date: Date, startDay: WeekStartDay): Date {
+  const anchored = new Date(date);
+  anchored.setHours(12, 0, 0, 0);
+  const offset = getOrderedDays(startDay).indexOf(DAYS_BY_JS_INDEX[anchored.getDay()]);
+  return addDays(anchored, -offset);
+}
+
+/** A blank week, pre-dated to the week that contains `today`. */
+export function currentWeekRows(startDay: WeekStartDay, today: Date = new Date()): DayRow[] {
+  const start = startOfWeek(today, startDay);
+  return defaultWeek(startDay).map((row, i) => ({ ...row, date: toISODate(addDays(start, i)) }));
 }
 
 export function toNum(value: string): number | null {

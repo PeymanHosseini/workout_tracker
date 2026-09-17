@@ -19,6 +19,17 @@ export const ALL_DAYS: WeekStartDay[] = [
 export const DEFAULT_WEEK_START: WeekStartDay = 'Monday';
 
 /** Entry order of the numeric inputs on the Week tab (also drives its table headers). */
+/** Indexed by `Date.getDay()` (0 = Sunday), unlike the Monday-first ALL_DAYS. */
+export const DAYS_BY_JS_INDEX: WeekStartDay[] = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
 export const NUMERIC_FIELDS: Array<keyof Pick<DayRow, 'burn' | 'eat' | 'protein' | 'carb' | 'fat'>> = [
   'burn',
   'eat',
