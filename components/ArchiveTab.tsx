@@ -97,11 +97,6 @@ export function ArchiveTab({
           <Btn size="sm" onClick={onExportArchive}>
             Export Archive
           </Btn>
-          {historyLength > 0 && (
-            <Btn size="sm" variant="danger" onClick={onClearArchive}>
-              Clear Archive
-            </Btn>
-          )}
         </div>
       </div>
 
@@ -214,6 +209,14 @@ export function ArchiveTab({
           );
         })}
       </div>
+
+      {historyLength > 0 && (
+        <div className="flex justify-center pt-4">
+          <Btn size="sm" variant="ghost" onClick={onClearArchive} className="text-zinc-600 hover:text-red-400">
+            Clear entire archive
+          </Btn>
+        </div>
+      )}
     </>
   );
 }
