@@ -60,14 +60,14 @@ export const CHART_COLORS = {
   fat: '#f97316',
   weight: '#fb7185',
   weightAvg: '#fbbf24',
-  grid: '#27272a',
-  axis: '#71717a',
+  grid: 'var(--chart-grid)',
+  axis: 'var(--chart-axis)',
 };
 
 export const TOOLTIP_STYLE = {
-  backgroundColor: '#18181b',
-  border: '1px solid #3f3f46',
+  backgroundColor: 'var(--tooltip-bg)',
+  border: '1px solid var(--tooltip-border)',
   borderRadius: '8px',
   fontSize: '12px',
-  color: '#f4f4f5',
+  color: 'var(--tooltip-text)',
 };

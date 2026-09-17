@@ -6,7 +6,7 @@ import { createClient } from '../lib/supabase/client';
 import { Btn } from './ui';
 
 const inputClass =
-  'w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
+  'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
 
 /**
  * Email sign-in with a one-time code — no passwords to store, leak, or reset.
@@ -65,13 +65,13 @@ export function LoginForm() {
       </p>
 
       {sent && process.env.NODE_ENV === 'development' && (
-        <p className="mt-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-400">
+        <p className="mt-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400">
           Local development sends no real email. Read the code at{' '}
           <a
             href="http://127.0.0.1:54324"
             target="_blank"
             rel="noreferrer"
-            className="text-blue-400 underline"
+            className="text-blue-600 dark:text-blue-400 underline"
           >
             127.0.0.1:54324
           </a>
@@ -110,7 +110,7 @@ export function LoginForm() {
           </label>
         )}
 
-        {error && <p className="text-sm text-red-400">{error}</p>}
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <Btn type="submit" variant="primary" disabled={busy} className="w-full justify-center">
           {busy ? 'Working…' : sent ? 'Sign in' : 'Email me a code'}
@@ -124,7 +124,7 @@ export function LoginForm() {
               setCode('');
               setError('');
             }}
-            className="w-full text-center text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+            className="w-full text-center text-xs text-zinc-500 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
           >
             Use a different email
           </button>

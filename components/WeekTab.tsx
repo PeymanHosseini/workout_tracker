@@ -15,10 +15,10 @@ import type { DayRow, WeekSummary } from '../lib/types';
 import { KpiCard } from './ui';
 
 const inputClass =
-  'w-full rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
+  'w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
 
 const inputClassLg =
-  'w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-lg tabular-nums text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
+  'w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3 py-2.5 text-lg tabular-nums text-zinc-900 dark:text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
 
 type EntryField = (typeof NUMERIC_FIELDS)[number] | 'weight';
 
@@ -87,7 +87,7 @@ function DayFields({
               <button
                 type="button"
                 onClick={() => setShowWeight(false)}
-                className="pb-2 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+                className="pb-2 text-xs text-zinc-500 transition-colors hover:text-zinc-700 dark:hover:text-zinc-300"
               >
                 Cancel
               </button>
@@ -98,7 +98,7 @@ function DayFields({
         <button
           type="button"
           onClick={() => setShowWeight(true)}
-          className="rounded-lg border border-dashed border-zinc-700 px-3 py-2 text-xs text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+          className="rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-zinc-600 dark:text-zinc-400 transition-colors hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-800 dark:hover:text-zinc-200"
         >
           + Add weigh-in
         </button>
@@ -161,13 +161,13 @@ export function WeekTab({
           <p className="mt-0.5 text-sm text-zinc-500">{weekRangeLabel}</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400">
-            Logged <span className="font-semibold text-zinc-200">{loggedDays}</span>/7 days
+          <span className="rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-600 dark:text-zinc-400">
+            Logged <span className="font-semibold text-zinc-800 dark:text-zinc-200">{loggedDays}</span>/7 days
           </span>
           <button
             type="button"
             onClick={() => setShowTable((prev) => !prev)}
-            className="hidden rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 sm:block"
+            className="hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs text-zinc-600 dark:text-zinc-400 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 sm:block"
           >
             {showTable ? 'Day view' : 'Table view'}
           </button>
@@ -183,10 +183,10 @@ export function WeekTab({
 
       {showTable ? (
         /* Spreadsheet view: the whole week at once, dates editable. */
-        <div className="overflow-x-auto rounded-xl border border-zinc-800">
+        <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
           <table className="w-full border-collapse text-sm" style={{ minWidth: 860 }}>
             <thead>
-              <tr className="bg-zinc-900 text-xs uppercase tracking-widest text-zinc-500">
+              <tr className="bg-white dark:bg-zinc-900 text-xs uppercase tracking-widest text-zinc-500">
                 {TABLE_HEADERS.map((h) => (
                   <th key={h} className="px-3 py-3 text-left font-semibold">
                     {h}
@@ -196,8 +196,8 @@ export function WeekTab({
             </thead>
             <tbody>
               {week.map((row, i) => (
-                <tr key={row.day} className="border-t border-zinc-800 transition-colors hover:bg-zinc-900/60">
-                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-zinc-300">{row.day}</td>
+                <tr key={row.day} className="border-t border-zinc-200 dark:border-zinc-800 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60">
+                  <td className="whitespace-nowrap px-3 py-2 font-semibold text-zinc-700 dark:text-zinc-300">{row.day}</td>
                   <td className="px-3 py-2">
                     <input
                       type="date"
@@ -242,16 +242,16 @@ export function WeekTab({
       ) : (
         <>
           {todayIndex < 0 && today !== '' && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-400">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">
               Today ({fmtDate(today)}) isn&apos;t in this week — archive the week to roll onto the current one.
             </div>
           )}
 
           {todayIndex >= 0 && (
-            <div className="rounded-xl border border-blue-900/60 bg-zinc-900 p-5">
+            <div className="rounded-xl border border-blue-300 dark:border-blue-900/60 bg-white dark:bg-zinc-900 p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-400">Today</p>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">Today</p>
                   <p className="text-lg font-bold">
                     {week[todayIndex].day}{' '}
                     <span className="text-sm font-normal text-zinc-500">{fmtDate(week[todayIndex].date)}</span>
@@ -261,7 +261,7 @@ export function WeekTab({
                   <p className={`text-2xl font-bold tabular-nums ${defColor(deficitOf(week[todayIndex]))}`}>
                     {fmt(deficitOf(week[todayIndex]))}
                   </p>
-                  <p className="text-xs text-zinc-600">deficit kcal</p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-600">deficit kcal</p>
                 </div>
               </div>
               <DayFields row={week[todayIndex]} index={todayIndex} size="lg" onUpdateRow={onUpdateRow} />
@@ -269,7 +269,7 @@ export function WeekTab({
           )}
 
           {/* The rest of the week stays collapsed until you need it. */}
-          <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+          <div className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
             {week.map((row, i) => {
               if (i === todayIndex) return null;
               const isOpen = openDay === i;
@@ -277,25 +277,25 @@ export function WeekTab({
               const logged = rowHasValues(row);
 
               return (
-                <div key={row.day} className="border-b border-zinc-800 last:border-b-0">
+                <div key={row.day} className="border-b border-zinc-200 dark:border-zinc-800 last:border-b-0">
                   <button
                     type="button"
                     onClick={() => setOpenDay(isOpen ? null : i)}
-                    className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-zinc-800/50"
+                    className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
                   >
                     <span className="flex items-center gap-3">
                       <span
                         aria-hidden
-                        className={`h-1.5 w-1.5 rounded-full ${logged ? 'bg-emerald-500' : 'bg-zinc-700'}`}
+                        className={`h-1.5 w-1.5 rounded-full ${logged ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-700'}`}
                       />
-                      <span className="text-sm font-medium text-zinc-300">{row.day}</span>
-                      <span className="text-xs text-zinc-600">{fmtDate(row.date)}</span>
+                      <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{row.day}</span>
+                      <span className="text-xs text-zinc-500 dark:text-zinc-600">{fmtDate(row.date)}</span>
                     </span>
                     <span className="flex items-center gap-4">
-                      {row.weight && <span className="text-xs tabular-nums text-zinc-400">{row.weight} kg</span>}
+                      {row.weight && <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">{row.weight} kg</span>}
                       <span className={`text-sm font-semibold tabular-nums ${defColor(deficit)}`}>{fmt(deficit)}</span>
                       <svg
-                        className={`h-4 w-4 text-zinc-600 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                        className={`h-4 w-4 text-zinc-500 dark:text-zinc-600 transition-transform ${isOpen ? 'rotate-180' : ''}`}
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -306,7 +306,7 @@ export function WeekTab({
                     </span>
                   </button>
                   {isOpen && (
-                    <div className="border-t border-zinc-800 px-4 py-4">
+                    <div className="border-t border-zinc-200 dark:border-zinc-800 px-4 py-4">
                       <DayFields row={row} index={i} size="sm" onUpdateRow={onUpdateRow} />
                     </div>
                   )}
@@ -317,15 +317,15 @@ export function WeekTab({
         </>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+      <div className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
         <button
           type="button"
           onClick={() => setShowCharts((prev) => !prev)}
-          className="flex w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-zinc-800/50"
+          className="flex w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
         >
           <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Macros &amp; charts</span>
           <svg
-            className={`h-4 w-4 text-zinc-600 transition-transform ${showCharts ? 'rotate-180' : ''}`}
+            className={`h-4 w-4 text-zinc-500 dark:text-zinc-600 transition-transform ${showCharts ? 'rotate-180' : ''}`}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -336,7 +336,7 @@ export function WeekTab({
         </button>
 
         {showCharts && (
-          <div className="space-y-4 border-t border-zinc-800 p-5">
+          <div className="space-y-4 border-t border-zinc-200 dark:border-zinc-800 p-5">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <KpiCard label="Avg Carbs" value={fmt(summary.carb)} unit="g" />
               <KpiCard label="Avg Fat" value={fmt(summary.fat)} unit="g" />
@@ -350,7 +350,7 @@ export function WeekTab({
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-5">
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 p-5">
                 <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Burn vs Eat</p>
                 <ResponsiveContainer width="100%" height={240}>
                   <BarChart data={dailyChartData} barGap={4}>
@@ -365,7 +365,7 @@ export function WeekTab({
                 </ResponsiveContainer>
               </div>
 
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-5">
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 p-5">
                 <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Daily Macros</p>
                 <ResponsiveContainer width="100%" height={240}>
                   <BarChart data={macroChartData} barGap={2}>

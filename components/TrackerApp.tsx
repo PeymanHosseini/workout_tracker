@@ -37,6 +37,7 @@ import {
 } from '../lib/calc';
 import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
+import { applyTheme } from '../lib/theme';
 import type {
   ArchivedWeek,
   ArchiveViewMode,
@@ -57,9 +58,9 @@ import { ArchiveTab } from './ArchiveTab';
 import { TrendsTab, type DailyWeightPoint, type TrendPoint } from './TrendsTab';
 
 const menuItemClass =
-  'w-full rounded-md px-2 py-1.5 text-left text-sm text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100';
+  'w-full rounded-md px-2 py-1.5 text-left text-sm text-zinc-700 dark:text-zinc-300 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100';
 
-const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-400' : 'text-red-400');
+const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400');
 
 export function TrackerApp({
   store = localStore,
@@ -136,6 +137,16 @@ export function TrackerApp({
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
   }, [store, goal, theme, language, lastBackupAt, weekStartDay, archiveViewMode, week, history]);
+
+  // Keep <html> in step with the chosen theme, and follow the device while on 'system'.
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyTheme('system');
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [theme]);
 
   // Close dropdowns on outside click.
   useEffect(() => {
@@ -377,12 +388,12 @@ export function TrackerApp({
 
   const tabClass = (t: Tab) =>
     `rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-      screen === t ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-500 hover:bg-zinc-800/50 hover:text-zinc-300'
+      screen === t ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 hover:text-zinc-700 dark:hover:text-zinc-300'
     }`;
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="sticky top-0 z-40 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+      <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur">
         <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-4">
             <span className="text-base font-bold tracking-tight">Cut Tracker</span>
@@ -394,7 +405,7 @@ export function TrackerApp({
                     : 'Saving…'
                 }
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                  syncStatus === 'offline' ? 'bg-amber-950 text-amber-400' : 'bg-zinc-800 text-zinc-400'
+                  syncStatus === 'offline' ? 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
                 {syncStatus === 'offline' ? 'Offline' : 'Saving…'}
@@ -419,15 +430,15 @@ export function TrackerApp({
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
                 title={account?.email ?? 'Account and settings'}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-zinc-800 text-xs font-semibold uppercase text-zinc-200 transition-colors hover:bg-zinc-700"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold uppercase text-zinc-800 dark:text-zinc-200 transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-700"
               >
                 {account?.email?.[0] ?? '?'}
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-zinc-800 bg-zinc-900 p-2 shadow-2xl">
+                <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 shadow-2xl">
                   {account && (
-                    <p className="truncate border-b border-zinc-800 px-2 pb-2 text-xs text-zinc-500" title={account.email}>
+                    <p className="truncate border-b border-zinc-200 dark:border-zinc-800 px-2 pb-2 text-xs text-zinc-500" title={account.email}>
                       {account.email}
                     </p>
                   )}
@@ -493,11 +504,13 @@ export function TrackerApp({
           <SettingsTab
             email={account?.email}
             weekStartDay={weekStartDay}
+            theme={theme}
             archiveViewMode={archiveViewMode}
             historyLength={history.length}
             backupAgeDays={backupAgeDays}
             onWeekStartChange={handleWeekStartChange}
             onArchiveViewModeChange={changeViewMode}
+            onThemeChange={setTheme}
             onSignOut={account?.onSignOut}
             onExport={exportBackup}
             onImport={importBackup}

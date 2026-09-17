@@ -80,18 +80,18 @@ export function TrendsTab({
             {trendStats.daysTracked} days logged (current week included)
           </p>
         </div>
-        <div className="inline-flex overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900">
+        <div className="inline-flex overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
           <button
             type="button"
             onClick={() => onSetViewMode('weekly')}
-            className={`px-3 py-1.5 text-xs ${archiveViewMode === 'weekly' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60'}`}
+            className={`px-3 py-1.5 text-xs ${archiveViewMode === 'weekly' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60'}`}
           >
             Weekly charts
           </button>
           <button
             type="button"
             onClick={() => onSetViewMode('monthly')}
-            className={`px-3 py-1.5 text-xs ${archiveViewMode === 'monthly' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60'}`}
+            className={`px-3 py-1.5 text-xs ${archiveViewMode === 'monthly' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60'}`}
           >
             Monthly charts
           </button>
@@ -117,7 +117,7 @@ export function TrendsTab({
           value={fmtSigned(trendStats.weightDelta, 1)}
           unit="kg"
           color={
-            trendStats.weightDelta === null ? '' : trendStats.weightDelta <= 0 ? 'text-emerald-400' : 'text-red-400'
+            trendStats.weightDelta === null ? '' : trendStats.weightDelta <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
           }
         />
       </div>
@@ -129,7 +129,7 @@ export function TrendsTab({
           label="Est. Fat Loss"
           value={fmt(trendStats.expectedLossKg, 1)}
           unit="kg"
-          color={trendStats.expectedLossKg > 0 ? 'text-emerald-400' : ''}
+          color={trendStats.expectedLossKg > 0 ? 'text-emerald-600 dark:text-emerald-400' : ''}
           hint="From total deficit ÷ 7700"
         />
         <KpiCard
@@ -167,7 +167,7 @@ export function TrendsTab({
       {hasPeriods && (
         <div className="space-y-4">
           {dailyWeightData.length > 0 && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
               <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">
                 Daily Weight &amp; 7-day Trend
               </p>
@@ -209,7 +209,7 @@ export function TrendsTab({
           )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
               <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">
                 Weight per {periodWord(archiveViewMode)}
               </p>
@@ -241,7 +241,7 @@ export function TrendsTab({
               </ResponsiveContainer>
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
               <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">
                 Avg Deficit per {periodWord(archiveViewMode)}
               </p>
@@ -258,7 +258,7 @@ export function TrendsTab({
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
             <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">
               Avg Burn vs Eat per {periodWord(archiveViewMode)}
             </p>

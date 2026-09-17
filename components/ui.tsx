@@ -14,13 +14,13 @@ export function KpiCard({
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4" title={hint}>
+    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4" title={hint}>
       <div className="mb-1 text-xs font-medium uppercase tracking-widest text-zinc-500">{label}</div>
-      <div className={`text-3xl font-bold tabular-nums ${color ?? 'text-zinc-100'}`}>
+      <div className={`text-3xl font-bold tabular-nums ${color ?? 'text-zinc-900 dark:text-zinc-100'}`}>
         {value}
         {unit && <span className="ml-1 text-sm font-normal text-zinc-500">{unit}</span>}
       </div>
-      {hint && <div className="mt-1 text-xs text-zinc-600">{hint}</div>}
+      {hint && <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-600">{hint}</div>}
     </div>
   );
 }
@@ -48,10 +48,10 @@ export function Btn({
     'inline-flex items-center gap-1.5 rounded-lg border font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
   const sizes = { sm: 'px-3 py-1.5 text-xs', md: 'px-4 py-2 text-sm' };
   const variants = {
-    default: 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700',
+    default: 'border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700',
     primary: 'border-blue-600 bg-blue-600 text-white hover:bg-blue-500',
-    danger: 'border-zinc-700 bg-transparent text-red-400 hover:border-red-800 hover:bg-red-950',
-    ghost: 'border-transparent bg-transparent text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+    danger: 'border-zinc-300 dark:border-zinc-700 bg-transparent text-red-600 dark:text-red-400 hover:border-red-400 dark:hover:border-red-800 hover:bg-red-100 dark:hover:bg-red-950',
+    ghost: 'border-transparent bg-transparent text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100',
   };
 
   return (
@@ -72,7 +72,7 @@ export function Toast({ message, visible }: { message: string; visible: boolean 
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-6 right-6 z-50 rounded-lg bg-zinc-100 px-4 py-2.5 text-sm font-medium text-zinc-900 shadow-xl transition-all duration-300 ${
+      className={`fixed bottom-6 right-6 z-50 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-50 shadow-xl dark:bg-zinc-100 dark:text-zinc-900 transition-all duration-300 ${
         visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
       }`}
     >
@@ -84,8 +84,8 @@ export function Toast({ message, visible }: { message: string; visible: boolean 
 /** Nudge shown when the only copy of the data is getting old. */
 export function BackupNotice({ days, onExport }: { days: number | null; onExport: () => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-900/60 bg-amber-950/30 px-4 py-3">
-      <p className="text-sm text-amber-200/90">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-4 py-3">
+      <p className="text-sm text-amber-800 dark:text-amber-200/90">
         {days === null
           ? 'Your data lives only in this browser and has never been backed up.'
           : `Last backup was ${days} days ago — this browser holds the only copy.`}
@@ -99,9 +99,9 @@ export function BackupNotice({ days, onExport }: { days: number | null; onExport
 
 export function EmptyState({ icon, title, hint }: { icon: string; title: string; hint: string }) {
   return (
-    <div className="flex flex-col items-center py-20 text-center text-zinc-600">
+    <div className="flex flex-col items-center py-20 text-center text-zinc-500 dark:text-zinc-600">
       <p className="mb-4 text-4xl">{icon}</p>
-      <p className="font-semibold text-zinc-400">{title}</p>
+      <p className="font-semibold text-zinc-600 dark:text-zinc-400">{title}</p>
       <p className="mt-1 text-sm">{hint}</p>
     </div>
   );

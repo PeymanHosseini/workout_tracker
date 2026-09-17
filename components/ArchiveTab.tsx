@@ -24,7 +24,7 @@ const COMPARE_METRICS: CompareMetric[] = [
 type EditableField = 'burn' | 'eat' | 'protein' | 'carb' | 'fat' | 'weight';
 
 const editInputClass =
-  'w-20 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
+  'w-20 rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
 
 function rowIsEmpty(r: DayRow): boolean {
   return !r.burn && !r.eat && !r.protein && !r.carb && !r.fat && !r.weight;
@@ -78,18 +78,18 @@ export function ArchiveTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900">
+          <div className="inline-flex overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
             <button
               type="button"
               onClick={() => onSetViewMode('weekly')}
-              className={`px-3 py-1.5 text-xs ${archiveViewMode === 'weekly' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60'}`}
+              className={`px-3 py-1.5 text-xs ${archiveViewMode === 'weekly' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60'}`}
             >
               Weekly view
             </button>
             <button
               type="button"
               onClick={() => onSetViewMode('monthly')}
-              className={`px-3 py-1.5 text-xs ${archiveViewMode === 'monthly' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60'}`}
+              className={`px-3 py-1.5 text-xs ${archiveViewMode === 'monthly' ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60'}`}
             >
               Monthly view
             </button>
@@ -101,19 +101,19 @@ export function ArchiveTab({
       </div>
 
       {compareData && (
-        <div className="rounded-xl border border-blue-900/50 bg-zinc-900 p-5">
+        <div className="rounded-xl border border-blue-300 dark:border-blue-900/50 bg-white dark:bg-zinc-900 p-5">
           <div className="mb-4 flex items-center justify-between">
-            <p className="text-sm font-semibold text-blue-400">
+            <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">
               Comparing {compareData.a.label} vs {compareData.b.label}
             </p>
             <Btn size="sm" variant="ghost" onClick={onCloseCompare}>
               Close
             </Btn>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-zinc-800">
+          <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
             <table className="w-full border-collapse text-sm" style={{ minWidth: 500 }}>
               <thead>
-                <tr className="bg-zinc-800 text-xs uppercase tracking-widest text-zinc-500">
+                <tr className="bg-zinc-100 dark:bg-zinc-800 text-xs uppercase tracking-widest text-zinc-500">
                   <th className="px-3 py-2 text-left">Metric</th>
                   <th className="px-3 py-2 text-left">{compareData.a.label}</th>
                   <th className="px-3 py-2 text-left">{compareData.b.label}</th>
@@ -127,10 +127,10 @@ export function ArchiveTab({
                   const delta = va !== null && vb !== null ? vb - va : null;
                   const good = lowerIsBetter ? (delta ?? 0) < 0 : (delta ?? 0) > 0;
                   const deltaColor =
-                    delta === null || delta === 0 ? 'text-zinc-400' : good ? 'text-emerald-400' : 'text-red-400';
+                    delta === null || delta === 0 ? 'text-zinc-600 dark:text-zinc-400' : good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
                   return (
-                    <tr key={String(ka)} className="border-t border-zinc-800">
-                      <td className="px-3 py-2 text-zinc-400">{label}</td>
+                    <tr key={String(ka)} className="border-t border-zinc-200 dark:border-zinc-800">
+                      <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">{label}</td>
                       <td className="px-3 py-2 tabular-nums">{fmt(va, digits)}</td>
                       <td className="px-3 py-2 tabular-nums">{fmt(vb, digits)}</td>
                       <td className={`px-3 py-2 font-semibold tabular-nums ${deltaColor}`}>{fmtSigned(delta, digits)}</td>
@@ -212,7 +212,7 @@ export function ArchiveTab({
 
       {historyLength > 0 && (
         <div className="flex justify-center pt-4">
-          <Btn size="sm" variant="ghost" onClick={onClearArchive} className="text-zinc-600 hover:text-red-400">
+          <Btn size="sm" variant="ghost" onClick={onClearArchive} className="text-zinc-500 dark:text-zinc-600 hover:text-red-600 dark:hover:text-red-400">
             Clear entire archive
           </Btn>
         </div>
@@ -238,15 +238,15 @@ function PeriodCard({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-xl border ${nested ? 'border-zinc-800 bg-zinc-950/40' : 'border-zinc-800 bg-zinc-900'}`}
+      className={`overflow-hidden rounded-xl border ${nested ? 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40' : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'}`}
     >
       <div
         onClick={onToggle}
-        className={`flex cursor-pointer items-center justify-between transition-colors hover:bg-zinc-800/50 ${nested ? 'px-4 py-3' : 'px-5 py-4'}`}
+        className={`flex cursor-pointer items-center justify-between transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/50 ${nested ? 'px-4 py-3' : 'px-5 py-4'}`}
       >
         <div>
           <p className="text-sm font-semibold">{period.label}</p>
-          <p className="mt-0.5 text-xs text-zinc-600">{period.subLabel}</p>
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-600">{period.subLabel}</p>
         </div>
 
         <div className="flex items-center gap-6">
@@ -262,7 +262,7 @@ function PeriodCard({
                   {v}
                   {u ? <span className="ml-0.5 text-xs text-zinc-500">{u}</span> : null}
                 </p>
-                <p className="text-xs text-zinc-600">{l}</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-600">{l}</p>
               </div>
             ))}
           </div>
@@ -280,7 +280,7 @@ function PeriodCard({
       </div>
 
       {isOpen && (
-        <div className={`space-y-5 border-t border-zinc-800 ${nested ? 'px-4 py-4' : 'px-5 py-5'}`}>{children}</div>
+        <div className={`space-y-5 border-t border-zinc-200 dark:border-zinc-800 ${nested ? 'px-4 py-4' : 'px-5 py-5'}`}>{children}</div>
       )}
     </div>
   );
@@ -298,10 +298,10 @@ function PeriodStats({ period, defColor }: { period: DisplayPeriod; defColor: (v
         { l: 'Fat', v: fmt(period.avgFat), u: 'g' },
         { l: 'Weight', v: fmt(period.weight, 1), u: 'kg' },
       ].map(({ l, v, u, c }) => (
-        <div key={l} className="rounded-lg bg-zinc-800/60 px-3 py-2">
+        <div key={l} className="rounded-lg bg-zinc-100 dark:bg-zinc-800/60 px-3 py-2">
           <p className="mb-0.5 text-xs text-zinc-500">{l}</p>
           <p className={`text-base font-bold tabular-nums ${c ?? ''}`}>
-            {v} <span className="text-xs font-normal text-zinc-600">{u}</span>
+            {v} <span className="text-xs font-normal text-zinc-500 dark:text-zinc-600">{u}</span>
           </p>
         </div>
       ))}
@@ -334,10 +334,10 @@ function DayTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-zinc-800">
+    <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
       <table className="w-full border-collapse text-xs" style={{ minWidth: 760 }}>
         <thead>
-          <tr className="bg-zinc-800 uppercase tracking-widest text-zinc-500">
+          <tr className="bg-zinc-100 dark:bg-zinc-800 uppercase tracking-widest text-zinc-500">
             {['Day', 'Date', 'Burn', 'Eat', 'Protein', 'Carbs', 'Fat', 'Deficit', 'Weight', ''].map((h, i) => (
               <th key={`${h}-${i}`} className="px-3 py-2 text-left font-semibold">
                 {h}
@@ -375,9 +375,9 @@ function DayTable({
             return (
               <tr
                 key={`${r.day}-${idx}-${r.date}`}
-                className={`group border-t border-zinc-800 ${isEditing ? 'bg-blue-950/20' : empty ? 'opacity-40 hover:opacity-100' : ''}`}
+                className={`group border-t border-zinc-200 dark:border-zinc-800 ${isEditing ? 'bg-blue-50 dark:bg-blue-950/20' : empty ? 'opacity-40 hover:opacity-100' : ''}`}
               >
-                <td className="px-3 py-1.5 font-medium text-zinc-300">{r.day}</td>
+                <td className="px-3 py-1.5 font-medium text-zinc-700 dark:text-zinc-300">{r.day}</td>
                 <td className="px-3 py-1.5 text-zinc-500">{r.date || '—'}</td>
                 {(['burn', 'eat', 'protein', 'carb', 'fat'] as const).map((field) => (
                   <td key={field} className="px-3 py-1.5 tabular-nums">

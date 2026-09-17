@@ -1,10 +1,10 @@
-import { ALL_DAYS } from '../lib/constants';
-import type { ArchiveViewMode, WeekStartDay } from '../lib/types';
+import { ALL_DAYS, THEMES } from '../lib/constants';
+import type { ArchiveViewMode, ThemeMode, WeekStartDay } from '../lib/types';
 import { Btn } from './ui';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+    <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
       <h2 className="text-sm font-semibold">{title}</h2>
       {hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
       <div className="mt-4">{children}</div>
@@ -31,7 +31,7 @@ function Choice<T extends string>({
           className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
             value === option.value
               ? 'border-blue-600 bg-blue-600 text-white'
-              : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+              : 'border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
           }`}
         >
           {option.label}
@@ -45,10 +45,12 @@ export function SettingsTab({
   email,
   weekStartDay,
   archiveViewMode,
+  theme,
   historyLength,
   backupAgeDays,
   onWeekStartChange,
   onArchiveViewModeChange,
+  onThemeChange,
   onSignOut,
   onExport,
   onImport,
@@ -58,10 +60,12 @@ export function SettingsTab({
   email?: string;
   weekStartDay: WeekStartDay;
   archiveViewMode: ArchiveViewMode;
+  theme: ThemeMode;
   historyLength: number;
   backupAgeDays: number | null;
   onWeekStartChange: (day: WeekStartDay) => void;
   onArchiveViewModeChange: (mode: ArchiveViewMode) => void;
+  onThemeChange: (theme: ThemeMode) => void;
   onSignOut?: () => void;
   onExport: () => void;
   onImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -79,8 +83,8 @@ export function SettingsTab({
         <Section title="Account">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm text-zinc-200">{email}</p>
-              <p className="text-xs text-zinc-600">Signed in</p>
+              <p className="text-sm text-zinc-800 dark:text-zinc-200">{email}</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-600">Signed in</p>
             </div>
             {onSignOut && (
               <Btn size="sm" onClick={onSignOut}>
@@ -90,6 +94,17 @@ export function SettingsTab({
           </div>
         </Section>
       )}
+
+      <Section title="Appearance" hint="System follows your device setting.">
+        <Choice
+          value={theme}
+          onChange={onThemeChange}
+          options={THEMES.map((mode) => ({
+            value: mode,
+            label: mode === 'system' ? 'System' : mode === 'light' ? 'Light' : 'Dark',
+          }))}
+        />
+      </Section>
 
       <Section title="Week" hint="Which day your tracking week begins on.">
         <Choice
@@ -122,7 +137,7 @@ export function SettingsTab({
           <Btn size="sm" onClick={onExport}>
             Export all data
           </Btn>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-700">
             Import backup
             <input type="file" accept=".json,application/json" className="hidden" onChange={onImport} />
           </label>

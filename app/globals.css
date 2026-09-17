@@ -2,9 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --chart-grid: #e4e4e7;
+  --chart-axis: #a1a1aa;
+  --tooltip-bg: #ffffff;
+  --tooltip-border: #e4e4e7;
+  --tooltip-text: #18181b;
+}
+
+.dark {
+  --chart-grid: #27272a;
+  --chart-axis: #71717a;
+  --tooltip-bg: #18181b;
+  --tooltip-border: #3f3f46;
+  --tooltip-text: #f4f4f5;
+}
+
 @layer base {
   html, body {
-    @apply bg-zinc-950 text-zinc-100 antialiased;
+    @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
     font-family: Inter, system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
