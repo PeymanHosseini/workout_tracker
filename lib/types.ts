@@ -58,7 +58,32 @@ export type DisplayPeriod = {
   sourceIds: string[];
 };
 
+/** Cut goal. Raw input strings, like DayRow — blank means "not set". */
+export type Goal = {
+  targetWeight: string;
+  /** Intended loss in kg per week, e.g. '0.5'. */
+  weeklyRate: string;
+};
+
+export type GoalProgress = {
+  target: number | null;
+  /** Smoothed current weight (7-day moving average), not the last raw weigh-in. */
+  current: number | null;
+  start: number | null;
+  /** kg still to lose (negative once past the target). */
+  toGo: number | null;
+  /** Measured change per week — negative while losing. */
+  ratePerWeek: number | null;
+  targetRate: number | null;
+  weeksLeft: number | null;
+  etaDate: string | null;
+  /** 0-100 along start → target. */
+  percent: number | null;
+  onTrack: boolean | null;
+};
+
 export type StoredData = {
+  goal?: Goal;
   weekStartDay?: WeekStartDay;
   archiveViewMode?: ArchiveViewMode;
   week?: DayRow[];

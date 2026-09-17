@@ -1,6 +1,8 @@
-import { ALL_DAYS, DAYS_BY_JS_INDEX, KCAL_PER_KG } from './constants';
+import { ALL_DAYS, DAYS_BY_JS_INDEX, DEFAULT_GOAL, KCAL_PER_KG } from './constants';
 import type {
   ArchivedWeek,
+  Goal,
+  GoalProgress,
   ArchiveViewMode,
   DayPatch,
   DayRow,
@@ -386,6 +388,86 @@ export function buildWeeklyPeriods(history: ArchivedWeek[]): DisplayPeriod[] {
   }));
 }
 
+/** Days since the epoch for a YYYY-MM-DD string, anchored at noon. */
+function dayNumber(date: string): number {
+  return Math.round(new Date(`${date}T12:00:00`).getTime() / 86400000);
+}
+
+/**
+ * Measured weight change in kg/week, from a least-squares fit over the most recent
+ * `windowDays` of weigh-ins. Negative while losing. Null until there's enough spread
+ * to fit a line (3+ weigh-ins spanning a week).
+ */
+export function weightSlopePerWeek(rows: DayRow[], windowDays = 28): number | null {
+  const points = rows
+    .filter((r) => r.date && toNum(r.weight) !== null)
+    .map((r) => ({ x: dayNumber(r.date), y: toNum(r.weight) as number }))
+    .filter((p) => Number.isFinite(p.x));
+  if (points.length < 3) return null;
+
+  const latest = points[points.length - 1].x;
+  const recent = points.filter((p) => latest - p.x < windowDays);
+  if (recent.length < 3) return null;
+
+  const spread = recent[recent.length - 1].x - recent[0].x;
+  if (spread < 7) return null;
+
+  const n = recent.length;
+  const meanX = recent.reduce((s, p) => s + p.x, 0) / n;
+  const meanY = recent.reduce((s, p) => s + p.y, 0) / n;
+  const varX = recent.reduce((s, p) => s + (p.x - meanX) ** 2, 0);
+  if (varX === 0) return null;
+  const covXY = recent.reduce((s, p) => s + (p.x - meanX) * (p.y - meanY), 0);
+  return (covXY / varX) * 7;
+}
+
+/** Latest smoothed weight — the last value of the 7-day moving average over weigh-ins. */
+export function smoothedWeight(rows: DayRow[]): number | null {
+  const weights = rows.map((r) => toNum(r.weight));
+  const trend = movingAverage(weights, 7).filter((v): v is number => v !== null);
+  return trend.length ? trend[trend.length - 1] : null;
+}
+
+/** Where the cut stands against the goal, and when it lands at the current rate. */
+export function goalProgress(rows: DayRow[], goal: Goal, today: Date = new Date()): GoalProgress {
+  const target = toNum(goal.targetWeight);
+  const targetRate = toNum(goal.weeklyRate);
+  const current = smoothedWeight(rows);
+  const start = rows.map((r) => toNum(r.weight)).find((v): v is number => v !== null) ?? null;
+  const ratePerWeek = weightSlopePerWeek(rows);
+
+  const toGo = current !== null && target !== null ? current - target : null;
+
+  const losing = ratePerWeek !== null && ratePerWeek < 0;
+  const weeksLeft = toGo !== null && toGo > 0 && losing ? toGo / -(ratePerWeek as number) : null;
+  const etaDate = weeksLeft !== null ? toISODate(addDays(startOfDay(today), Math.round(weeksLeft * 7))) : null;
+
+  const span = start !== null && target !== null ? start - target : null;
+  const percent =
+    span !== null && span !== 0 && current !== null
+      ? Math.max(0, Math.min(100, ((start as number) - current) / span * 100))
+      : null;
+
+  return {
+    target,
+    current,
+    start,
+    toGo,
+    ratePerWeek,
+    targetRate,
+    weeksLeft,
+    etaDate,
+    percent,
+    onTrack: ratePerWeek === null || targetRate === null ? null : -ratePerWeek >= targetRate,
+  };
+}
+
+function startOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(12, 0, 0, 0);
+  return d;
+}
+
 export function buildWeightAxis(values: number[]) {
   if (!values.length) {
     return { domain: [50, 100] as [number, number], ticks: [50, 60, 70, 80, 90, 100] };
@@ -455,12 +537,17 @@ export function parseStoredData(raw: unknown): StoredData | null {
   const weekStartDay = (ALL_DAYS as string[]).includes(r.weekStartDay as string)
     ? (r.weekStartDay as WeekStartDay)
     : undefined;
+  const rawGoal = (typeof r.goal === 'object' && r.goal !== null ? r.goal : {}) as Record<string, unknown>;
+  const goal: Goal = {
+    targetWeight: typeof rawGoal.targetWeight === 'string' ? rawGoal.targetWeight : '',
+    weeklyRate: typeof rawGoal.weeklyRate === 'string' ? rawGoal.weeklyRate : DEFAULT_GOAL.weeklyRate,
+  };
   const archiveViewMode: ArchiveViewMode | undefined =
     r.archiveViewMode === 'weekly' || r.archiveViewMode === 'monthly'
       ? (r.archiveViewMode as ArchiveViewMode)
       : undefined;
 
-  return { weekStartDay, archiveViewMode, week, history };
+  return { goal, weekStartDay, archiveViewMode, week, history };
 }
 
 /** True when the row holds at least one logged value (a date alone doesn't count). */

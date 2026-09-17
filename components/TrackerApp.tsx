@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ALL_DAYS, DEFAULT_WEEK_START, STORAGE_KEY } from '../lib/constants';
+import { ALL_DAYS, DEFAULT_GOAL, DEFAULT_WEEK_START, STORAGE_KEY } from '../lib/constants';
 import {
   addDays,
   average,
@@ -15,6 +15,7 @@ import {
   defaultWeek,
   expectedFatLossKg,
   fmtDate,
+  goalProgress,
   groupWeeksByMonth,
   mergeHistory,
   movingAverage,
@@ -31,8 +32,9 @@ import {
   updateArchivedDay,
   weekSummary,
 } from '../lib/calc';
-import type { ArchivedWeek, ArchiveViewMode, DayPatch, DayRow, Tab, WeekStartDay } from '../lib/types';
+import type { ArchivedWeek, ArchiveViewMode, DayPatch, DayRow, Goal, Tab, WeekStartDay } from '../lib/types';
 import { Btn, Toast } from './ui';
+import { GoalCard } from './GoalCard';
 import { WeekTab } from './WeekTab';
 import { ArchiveTab } from './ArchiveTab';
 import { TrendsTab, type DailyWeightPoint, type TrendPoint } from './TrendsTab';
@@ -47,6 +49,7 @@ export function TrackerApp() {
   const [archiveViewMode, setArchiveViewMode] = useState<ArchiveViewMode>('weekly');
   const [week, setWeek] = useState<DayRow[]>(() => currentWeekRows(DEFAULT_WEEK_START));
   const [history, setHistory] = useState<ArchivedWeek[]>([]);
+  const [goal, setGoal] = useState<Goal>(DEFAULT_GOAL);
   const [tab, setTab] = useState<Tab>('week');
   const [openPeriods, setOpenPeriods] = useState<Set<string>>(new Set());
   const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
@@ -67,6 +70,7 @@ export function TrackerApp() {
         const savedStartDay = parsed.weekStartDay ?? DEFAULT_WEEK_START;
         setWeekStartDay(savedStartDay);
         setArchiveViewMode(parsed.archiveViewMode ?? 'weekly');
+        setGoal(parsed.goal ?? DEFAULT_GOAL);
         setWeek(
           parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay),
         );
@@ -87,7 +91,7 @@ export function TrackerApp() {
       try {
         window.localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ weekStartDay, archiveViewMode, week, history }),
+          JSON.stringify({ goal, weekStartDay, archiveViewMode, week, history }),
         );
       } catch {
         showToast('Could not save — storage may be full.');
@@ -96,7 +100,7 @@ export function TrackerApp() {
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
-  }, [weekStartDay, archiveViewMode, week, history]);
+  }, [goal, weekStartDay, archiveViewMode, week, history]);
 
   // Close dropdowns on outside click.
   useEffect(() => {
@@ -136,6 +140,8 @@ export function TrackerApp() {
   }, [week, weekStartDay]);
 
   const dailyRows = useMemo(() => collectDailyRowsWithLive(history, week), [history, week]);
+
+  const goalStats = useMemo(() => goalProgress(dailyRows, goal), [dailyRows, goal]);
 
   const trendChartData = useMemo<TrendPoint[]>(
     () =>
@@ -255,7 +261,7 @@ export function TrackerApp() {
   }
 
   function exportBackup() {
-    download(`cut-tracker-full-${toISODate(new Date())}.json`, { weekStartDay, archiveViewMode, week, history });
+    download(`cut-tracker-full-${toISODate(new Date())}.json`, { goal, weekStartDay, archiveViewMode, week, history });
     setMenuOpen(false);
     showToast('Full backup exported.');
   }
@@ -386,13 +392,16 @@ export function TrackerApp() {
 
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
         {tab === 'week' && (
-          <WeekTab
-            week={week}
-            weekRangeLabel={weekRangeLabel}
-            summary={summary}
-            defColor={defColor}
-            onUpdateRow={updateRow}
-          />
+          <>
+            <GoalCard goal={goal} progress={goalStats} onChange={setGoal} />
+            <WeekTab
+              week={week}
+              weekRangeLabel={weekRangeLabel}
+              summary={summary}
+              defColor={defColor}
+              onUpdateRow={updateRow}
+            />
+          </>
         )}
 
         {tab === 'archive' && (
