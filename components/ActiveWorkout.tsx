@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  bestSet,
   completedSets,
   emptySet,
   formatDuration,
   formatPrevious,
+  overloadTargets,
   restRemaining,
   toggleSetDone,
   workoutExercise,
   workoutVolume,
 } from '../lib/calc';
 import { DEFAULT_REST_SECONDS, REST_STEP_SECONDS, SET_RULES, TARGET_SETS } from '../lib/constants';
+import { LOCALES } from '../lib/i18n';
 import { useT } from '../lib/i18n-context';
-import type { Exercise, PreviousSet, Workout, WorkoutExercise, WorkoutSet } from '../lib/types';
+import type { Exercise, LastPerformance, PreviousSet, Workout, WorkoutExercise, WorkoutSet } from '../lib/types';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import type { WorkoutSessionApi } from '../lib/use-workout-session';
 import { Dropdown } from './Dropdown';
@@ -145,7 +148,7 @@ export function ActiveWorkout({
           key={exercise.id}
           item={exercise}
           exercise={byId.get(exercise.exerciseId)}
-          previous={api.previous[exercise.exerciseId] ?? []}
+          last={api.previous[exercise.exerciseId]}
           onRest={(restSeconds) => patchExercise(exercise.id, (e) => ({ ...e, restSeconds }))}
           onSetChange={(setId, change) => patchSet(exercise.id, setId, change)}
           onTick={(set, prev) => tickSet(exercise, set, prev)}
@@ -197,12 +200,47 @@ function Stat({ label, value, unit }: { label: string; value: string; unit?: str
   );
 }
 
+/**
+ * Last session at a glance, and what would beat it — so the numbers to push for are in view
+ * before the first set (progressive overload).
+ */
+function LastTime({ last }: { last: LastPerformance }) {
+  const { t, language } = useT();
+  const best = bestSet(last.sets);
+  if (!best) return null;
+  const date = new Date(last.finishedAt).toLocaleDateString(LOCALES[language], {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  const targets = overloadTargets(best);
+  return (
+    <div className="mt-3 rounded-xl bg-blue-500/[0.07] px-3 py-2 text-xs dark:bg-blue-400/10">
+      <p className="text-zinc-600 dark:text-zinc-300">
+        <span className="font-semibold">{t('log.lastTime', { date })}</span>{' '}
+        {t('log.lastSummary', { sets: last.sets.length, best: formatSet(best, t) })}
+      </p>
+      {targets.length > 0 && (
+        <p className="mt-0.5 font-medium text-blue-700 dark:text-blue-300">
+          {t('log.beatIt', { targets: targets.map((target) => formatSet(target, t)).join(t('log.or')) })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** "100 kg × 6", or "12 reps" for bodyweight. */
+function formatSet(set: PreviousSet, t: ReturnType<typeof useT>['t']): string {
+  if (set.weightKg === null || set.weightKg === 0) return t('log.repsOnly', { reps: set.reps ?? 0 });
+  return set.reps === null ? `${set.weightKg} kg` : `${set.weightKg} kg × ${set.reps}`;
+}
+
 const setGrid = 'grid grid-cols-[1.75rem_minmax(0,1fr)_4.25rem_3.75rem_2.5rem] items-center gap-2';
 
 function ExerciseCard({
   item,
   exercise,
-  previous,
+  last,
   onRest,
   onSetChange,
   onTick,
@@ -212,7 +250,7 @@ function ExerciseCard({
 }: {
   item: WorkoutExercise;
   exercise: Exercise | undefined;
-  previous: PreviousSet[];
+  last: LastPerformance | undefined;
   onRest: (seconds: number | null) => void;
   onSetChange: (setId: string, change: (s: WorkoutSet) => WorkoutSet) => void;
   onTick: (set: WorkoutSet, previous: PreviousSet | undefined) => void;
@@ -222,6 +260,7 @@ function ExerciseCard({
 }) {
   const { t } = useT();
   const meta = exercise ? exerciseMeta(exercise, t) : '';
+  const previous = last?.sets ?? [];
   const inputClass =
     'field w-full rounded-lg border px-2 py-1.5 text-center text-sm font-semibold tabular-nums outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
 
@@ -246,6 +285,8 @@ function ExerciseCard({
           </svg>
         </button>
       </div>
+
+      {last && <LastTime last={last} />}
 
       <div className="mt-2 flex items-center gap-2">
         <svg className="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>

@@ -179,6 +179,12 @@ export type Workout = {
 /** A set as last performed, shown as "Previous" and offered when a blank set is ticked. */
 export type PreviousSet = { weightKg: number | null; reps: number | null };
 
+/** An exercise's completed sets from the last finished workout that had it. */
+export type LastPerformance = { finishedAt: string; sets: PreviousSet[] };
+
+/** Finished workouts that started in one week (by the user's week start), newest first. */
+export type WorkoutWeek = { start: string; end: string; workouts: Workout[] };
+
 /**
  * The workout being logged, kept on the device until it's saved. `finishedAt` set means Finish
  * was pressed and the upload is still pending.

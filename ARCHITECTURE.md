@@ -58,6 +58,7 @@ weeks, and would work in an iOS app.
 | `components/RoutineEditor.tsx` | Edit a routine as a draft: name, notes, exercises with sets and rest; saved in one go |
 | `components/ExercisePicker.tsx` | Search, pick several, or create exercises (starter suggestions included) |
 | `components/ActiveWorkout.tsx` | Logging a workout: clock, sets with previous values, rest timer with −/+15 s |
+| `components/WorkoutHistory.tsx` | Past workouts by week; each folds open to show its sets |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |
 | `components/SettingsPanel.tsx` | Slide-over from the avatar: account, theme, language, week start, data, sign out |
 | `components/ui.tsx` | Small shared pieces (buttons, cards, toast) |

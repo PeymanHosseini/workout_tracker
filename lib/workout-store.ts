@@ -1,13 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { groupPreviousSets, type workoutToSave } from './calc';
-import type { Exercise, PreviousSet, Routine } from './types';
+import type { Exercise, LastPerformance, Routine, Workout } from './types';
 import {
   rowToExercise,
   rowToRoutine,
+  rowToWorkout,
   routineToArgs,
   sortRoutineRows,
   type ExerciseRow,
   type RoutineRow,
+  type WorkoutRow,
 } from './workout-sync';
 
 export type NewExercise = Pick<Exercise, 'name' | 'muscleGroup' | 'equipment'>;
@@ -33,12 +35,17 @@ export interface WorkoutStore {
   /** Save a finished workout. Safe to retry: the same id replaces, never duplicates. */
   saveWorkout(payload: WorkoutPayload): Promise<void>;
   /** For each exercise, the completed sets from the last finished workout that had it. */
-  lastPerformance(exerciseIds: string[]): Promise<Record<string, PreviousSet[]>>;
+  lastPerformance(exerciseIds: string[]): Promise<Record<string, LastPerformance>>;
+  /** Finished workouts, newest first; pass the oldest `startedAt` seen to get the next page. */
+  listWorkouts(options: { before?: string; limit: number }): Promise<Workout[]>;
+  deleteWorkout(id: string): Promise<void>;
 }
 
 export type WorkoutPayload = NonNullable<ReturnType<typeof workoutToSave>>;
 
 const EXERCISE_COLUMNS = 'id, name, muscle_group, equipment, archived_at';
+const WORKOUT_COLUMNS =
+  'id, routine_id, name, started_at, finished_at, notes, workout_exercises (id, exercise_id, position, notes, workout_sets (id, position, kind, weight_kg, reps, completed))';
 
 /** Postgres "foreign_key_violation": the row is still referenced. */
 const STILL_REFERENCED = '23503';
@@ -123,6 +130,25 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
       const { data, error } = await client.rpc('last_performance', { p_exercise_ids: exerciseIds });
       if (error) throw new Error(error.message);
       return groupPreviousSets((data as Parameters<typeof groupPreviousSets>[0]) ?? []);
+    },
+
+    async listWorkouts({ before, limit }) {
+      let query = client
+        .from('workouts')
+        .select(WORKOUT_COLUMNS)
+        .eq('user_id', userId)
+        .not('finished_at', 'is', null)
+        .order('started_at', { ascending: false })
+        .limit(limit);
+      if (before) query = query.lt('started_at', before);
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return ((data as WorkoutRow[]) ?? []).map(rowToWorkout);
+    },
+
+    async deleteWorkout(id) {
+      const { error } = await client.from('workouts').delete().eq('user_id', userId).eq('id', id);
+      if (error) throw new Error(error.message);
     },
   };
 }

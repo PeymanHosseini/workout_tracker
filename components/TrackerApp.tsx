@@ -26,7 +26,8 @@ import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
 import { useWorkoutLibrary } from '../lib/use-workout-library';
 import { useWorkoutSession } from '../lib/use-workout-session';
-import { completedSets, formatDuration } from '../lib/calc';
+import { completedSets, formatDuration, onlyCompleted } from '../lib/calc';
+import { useWorkoutHistory } from '../lib/use-workout-history';
 import type { WorkoutStore } from '../lib/workout-store';
 import { applyGlass, applyTheme, readGlass } from '../lib/theme';
 import { I18nProvider, useT } from '../lib/i18n-context';
@@ -99,16 +100,19 @@ function TrackerAppInner({
     screen === 'workout',
     workoutCacheKey && `${workoutCacheKey}:library`,
   );
+  const workoutHistory = useWorkoutHistory(workoutStore, screen === 'workout');
   const workoutSession = useWorkoutSession(
     workoutStore,
     workoutCacheKey && `${workoutCacheKey}:session`,
-    (done) =>
+    (done) => {
+      workoutHistory.add(onlyCompleted(done));
       showToast(
         t('toast.workoutSaved', {
           duration: formatDuration(Date.parse(done.finishedAt ?? '') - Date.parse(done.startedAt)),
-          sets: completedSets(done).length,
+          sets: t('log.setCount', { count: completedSets(done).length }),
         }),
-      ),
+      );
+    },
   );
   const activeWorkout = workoutSession.session?.workout ?? null;
   const tabs: Tab[] = workoutStore ? ['week', 'workout', 'progress'] : ['week', 'progress'];
@@ -487,7 +491,15 @@ function TrackerAppInner({
           />
         )}
 
-        {screen === 'workout' && workoutStore && <WorkoutTab library={workouts} session={workoutSession} onToast={showToast} />}
+        {screen === 'workout' && workoutStore && (
+          <WorkoutTab
+            library={workouts}
+            session={workoutSession}
+            history={workoutHistory}
+            weekStartDay={weekStartDay}
+            onToast={showToast}
+          />
+        )}
 
         {screen === 'progress' && (
           <ProgressTab

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { completedSets, formatDuration, newId } from '../lib/calc';
 import { useT } from '../lib/i18n-context';
-import type { Exercise, Routine } from '../lib/types';
+import type { Exercise, Routine, WeekStartDay } from '../lib/types';
+import type { WorkoutHistoryApi } from '../lib/use-workout-history';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import type { WorkoutSessionApi } from '../lib/use-workout-session';
 import { ActiveWorkout, useNow } from './ActiveWorkout';
 import { exerciseMeta } from './exercise-labels';
 import { RoutineEditor } from './RoutineEditor';
+import { WorkoutHistory } from './WorkoutHistory';
 import { Btn } from './ui';
 
 type View = { kind: 'list' } | { kind: 'edit'; routine: Routine; isNew: boolean };
@@ -18,10 +20,14 @@ type View = { kind: 'list' } | { kind: 'edit'; routine: Routine; isNew: boolean 
 export function WorkoutTab({
   library,
   session,
+  history,
+  weekStartDay,
   onToast,
 }: {
   library: WorkoutLibrary;
   session: WorkoutSessionApi;
+  history: WorkoutHistoryApi;
+  weekStartDay: WeekStartDay;
   onToast: (message: string) => void;
 }) {
   const { t } = useT();
@@ -137,6 +143,13 @@ export function WorkoutTab({
           </ul>
         )}
       </section>
+
+      <WorkoutHistory
+        history={history}
+        exercises={library.exercises}
+        weekStartDay={weekStartDay}
+        onToast={onToast}
+      />
 
       <ExerciseLibrary library={library} onToast={onToast} />
     </div>

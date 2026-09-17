@@ -66,7 +66,9 @@ components/
   RoutineEditor.tsx       → routine draft (name, notes, exercises, sets, rest); Save writes it atomically
   ExercisePicker.tsx      → multi-select / create exercises; portalled to <body>
   ActiveWorkout.tsx       → logging screen: clock, set table (previous/kg/reps/✓), rest timer bar,
-                            header chip (WorkoutChip) shown on other tabs while a workout runs
+                            header chip (WorkoutChip) shown on other tabs while a workout runs;
+                            "Last time" box per exercise with an overload target (bestSet/overloadTargets)
+  WorkoutHistory.tsx      → finished workouts grouped by week (user's week start), fold open for sets
   ProgressTab.tsx         → goal, 4 key numbers (last 4 weeks), weight chart, History list of
                             archived weeks by month (a week opens in the calendar via focusDate)
   ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
@@ -86,6 +88,7 @@ lib/
   use-workout-library.ts → loads workout data when the tab first opens; confirmed (not optimistic) writes;
                            falls back to a device copy when offline
   use-workout-session.ts → the workout being logged, kept in localStorage until Finish uploads it
+  use-workout-history.ts → finished workouts, 20 per page (online only)
   supabase/              → browser + server clients
   constants.ts           → STORAGE_KEY, day/field/color constants, KCAL_PER_KG
   calc.ts                → ALL pure logic (summaries, archiving, migration, chart data)
@@ -157,6 +160,7 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
 
 ## UI conventions
 
+- **Plurals:** pass `count` and add a `<key>.one` entry — `t('log.setCount', { count: 1 })` → "1 set".
 - **Every user-facing string goes through `useT()`** — never inline English in a component.
   Add the key to `en` in `lib/i18n.ts` first; TypeScript then forces `de`, `es` and `tr` to define it.
 - **Colours always come in pairs**: a light value plus a `dark:` variant. Chart colours read CSS

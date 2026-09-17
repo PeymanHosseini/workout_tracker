@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseWorkoutSession, startWorkout, workoutToSave } from './calc';
-import type { PreviousSet, Routine, Workout, WorkoutSession } from './types';
+import type { LastPerformance, Routine, Workout, WorkoutSession } from './types';
 import type { WorkoutStore } from './workout-store';
 
 export type FinishResult = 'saved' | 'pending' | 'empty';
@@ -25,7 +25,7 @@ export function useWorkoutSession(
   // or it would erase the stored session before it's been restored.
   const [restored, setRestored] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [previous, setPrevious] = useState<Record<string, PreviousSet[]>>({});
+  const [previous, setPrevious] = useState<Record<string, LastPerformance>>({});
   const requested = useRef(new Set<string>());
   const uploadedRef = useRef(onUploaded);
   uploadedRef.current = onUploaded;

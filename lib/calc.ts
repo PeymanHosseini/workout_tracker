@@ -19,6 +19,7 @@ import {
 import type {
   ArchivedWeek,
   Exercise,
+  LastPerformance,
   PreviousSet,
   Routine,
   SetKind,
@@ -26,6 +27,7 @@ import type {
   WorkoutExercise,
   WorkoutSession,
   WorkoutSet,
+  WorkoutWeek,
   Goal,
   GoalProgress,
   TdeeEstimate,
@@ -904,17 +906,86 @@ const numOrNull = (value: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** `last_performance` rows → previous sets per exercise, in set order. */
+/** `last_performance` rows → the last session per exercise, sets in order. */
 export function groupPreviousSets(
-  rows: Array<{ exercise_id: string; set_position: number; weight_kg: unknown; reps: unknown }>,
-): Record<string, PreviousSet[]> {
-  const out: Record<string, PreviousSet[]> = {};
+  rows: Array<{ exercise_id: string; finished_at: string; set_position: number; weight_kg: unknown; reps: unknown }>,
+): Record<string, LastPerformance> {
+  const out: Record<string, LastPerformance> = {};
   [...rows]
     .sort((a, b) => a.set_position - b.set_position)
     .forEach((row) => {
-      (out[row.exercise_id] ??= []).push({ weightKg: numOrNull(row.weight_kg), reps: numOrNull(row.reps) });
+      const entry = (out[row.exercise_id] ??= { finishedAt: row.finished_at, sets: [] });
+      entry.sets.push({ weightKg: numOrNull(row.weight_kg), reps: numOrNull(row.reps) });
     });
   return out;
+}
+
+/**
+ * The set to beat: the heaviest weight, then the most reps at it. Bodyweight sets (no weight)
+ * only count when no set has a weight. Null when no set has any number.
+ */
+export function bestSet(sets: PreviousSet[]): PreviousSet | null {
+  const weighted = sets.filter((s) => s.weightKg !== null);
+  const pool = weighted.length ? weighted : sets.filter((s) => s.reps !== null);
+  if (!pool.length) return null;
+  return pool.reduce((best, s) =>
+    (s.weightKg ?? 0) > (best.weightKg ?? 0) ||
+    ((s.weightKg ?? 0) === (best.weightKg ?? 0) && (s.reps ?? 0) > (best.reps ?? 0))
+      ? s
+      : best,
+  );
+}
+
+/**
+ * Progressive overload: two ways to beat last time's best set — one more rep at the same
+ * weight, or the next plate step (+2.5 kg) at the same reps. Bodyweight: one more rep.
+ */
+export function overloadTargets(best: PreviousSet | null): PreviousSet[] {
+  if (!best || best.reps === null) return [];
+  if (best.weightKg === null || best.weightKg === 0) return [{ weightKg: best.weightKg, reps: best.reps + 1 }];
+  return [
+    { weightKg: best.weightKg, reps: best.reps + 1 },
+    { weightKg: Math.round((best.weightKg + 2.5) * 100) / 100, reps: best.reps },
+  ];
+}
+
+/** Completed sets of a saved workout as numbers, for bestSet and summaries. */
+export function workoutSetNumbers(sets: WorkoutSet[]): PreviousSet[] {
+  return sets
+    .filter((s) => s.completed)
+    .map((s) => ({ weightKg: toNum(s.weightKg), reps: toNum(s.reps) }));
+}
+
+/** Milliseconds between start and finish; null while unfinished or for a broken record. */
+export function workoutDuration(workout: Workout): number | null {
+  if (!workout.finishedAt) return null;
+  const ms = Date.parse(workout.finishedAt) - Date.parse(workout.startedAt);
+  return Number.isFinite(ms) && ms >= 0 ? ms : null;
+}
+
+/**
+ * Finished workouts grouped by the week they started in (using the user's week start, in local
+ * time), newest week first. Weeks without a workout are left out.
+ */
+export function groupWorkoutsByWeek(workouts: Workout[], startDay: WeekStartDay): WorkoutWeek[] {
+  const weeks = new Map<string, WorkoutWeek>();
+  [...workouts]
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .forEach((workout) => {
+      const start = startOfWeek(new Date(workout.startedAt), startDay);
+      const key = toISODate(start);
+      const week = weeks.get(key) ?? { start: key, end: toISODate(addDays(start, 6)), workouts: [] };
+      week.workouts.push(workout);
+      weeks.set(key, week);
+    });
+  return [...weeks.values()].sort((a, b) => b.start.localeCompare(a.start));
+}
+
+/** Whole weeks between the week containing `date` and the current one (0 = this week). */
+export function weeksAgo(weekStart: string, startDay: WeekStartDay, today: Date = new Date()): number {
+  const current = startOfWeek(today, startDay);
+  const start = new Date(`${weekStart}T12:00:00`);
+  return Math.round((current.getTime() - start.getTime()) / (7 * 86_400_000));
 }
 
 /** "80 × 8", "× 12" (bodyweight), or "" when nothing was logged. */
@@ -1014,5 +1085,15 @@ export function parseWorkoutSession(raw: unknown): WorkoutSession | null {
     },
     restEndsAt,
     restTotal: numOrNull(raw.restTotal) ?? 0,
+  };
+}
+
+/** A workout as it's stored after Finish: ticked sets only, exercises without one dropped. */
+export function onlyCompleted(workout: Workout): Workout {
+  return {
+    ...workout,
+    exercises: workout.exercises
+      .map((e) => ({ ...e, sets: e.sets.filter((s) => s.completed) }))
+      .filter((e) => e.sets.length > 0),
   };
 }

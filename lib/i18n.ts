@@ -6,6 +6,27 @@ import type { Language } from './types';
  * runtime rather than showing a raw key.
  */
 const en = {
+  'workout.exerciseCount.one': '1 exercise',
+  'exercises.count.one': '1 exercise',
+  'log.setCount.one': '1 set',
+  'history.workoutCount': '{count} workouts',
+  'history.workoutCount.one': '1 workout',
+  'history.title': 'Workout history',
+  'history.thisWeek': 'This week',
+  'history.lastWeek': 'Last week',
+  'history.empty': 'Finished workouts show up here, by week.',
+  'history.loadFailed': 'Couldn’t load your workout history.',
+  'history.more': 'Show older workouts',
+  'history.loading': 'Loading…',
+  'history.delete': 'Delete workout',
+  'confirm.deleteWorkout': 'Delete the workout “{name}”? This can’t be undone.',
+  'toast.workoutDeleted': 'Workout deleted',
+  'log.lastTime': 'Last time ({date}):',
+  'log.lastSummary': '{sets} sets, best {best}',
+  'log.beatIt': 'To beat it: {targets}',
+  'log.or': ' or ',
+  'log.repsOnly': '{reps} reps',
+
   'workout.start': 'Start workout',
   'workout.startEmpty': 'Start empty workout',
   'workout.emptyName': 'Workout',
@@ -44,7 +65,7 @@ const en = {
   'confirm.finishIncomplete': 'Some sets aren’t ticked. Only ticked sets are saved — finish anyway?',
   'confirm.removeSet': 'Remove set {n}?',
   'confirm.removeWorkoutExercise': 'Remove this exercise and its sets from the workout?',
-  'toast.workoutSaved': 'Workout saved · {duration} · {sets} sets',
+  'toast.workoutSaved': 'Workout saved · {duration} · {sets}',
   'toast.workoutPending': 'Saved on this device — it uploads when you’re back online.',
   'toast.workoutDiscarded': 'Workout discarded',
 
@@ -300,6 +321,27 @@ export type TranslationKey = keyof typeof en;
 type Dictionary = Record<TranslationKey, string>;
 
 const de: Dictionary = {
+  'workout.exerciseCount.one': '1 Übung',
+  'exercises.count.one': '1 Übung',
+  'log.setCount.one': '1 Satz',
+  'history.workoutCount': '{count} Trainings',
+  'history.workoutCount.one': '1 Training',
+  'history.title': 'Trainingsverlauf',
+  'history.thisWeek': 'Diese Woche',
+  'history.lastWeek': 'Letzte Woche',
+  'history.empty': 'Beendete Trainings erscheinen hier, nach Wochen sortiert.',
+  'history.loadFailed': 'Der Trainingsverlauf konnte nicht geladen werden.',
+  'history.more': 'Ältere Trainings anzeigen',
+  'history.loading': 'Wird geladen…',
+  'history.delete': 'Training löschen',
+  'confirm.deleteWorkout': 'Training „{name}“ löschen? Das lässt sich nicht rückgängig machen.',
+  'toast.workoutDeleted': 'Training gelöscht',
+  'log.lastTime': 'Letztes Mal ({date}):',
+  'log.lastSummary': '{sets} Sätze, bester {best}',
+  'log.beatIt': 'Zum Steigern: {targets}',
+  'log.or': ' oder ',
+  'log.repsOnly': '{reps} Wdh.',
+
   'workout.start': 'Training starten',
   'workout.startEmpty': 'Leeres Training starten',
   'workout.emptyName': 'Training',
@@ -338,7 +380,7 @@ const de: Dictionary = {
   'confirm.finishIncomplete': 'Einige Sätze sind nicht abgehakt. Nur abgehakte Sätze werden gespeichert – trotzdem beenden?',
   'confirm.removeSet': 'Satz {n} entfernen?',
   'confirm.removeWorkoutExercise': 'Diese Übung samt Sätzen aus dem Training entfernen?',
-  'toast.workoutSaved': 'Training gespeichert · {duration} · {sets} Sätze',
+  'toast.workoutSaved': 'Training gespeichert · {duration} · {sets}',
   'toast.workoutPending': 'Auf diesem Gerät gespeichert – wird hochgeladen, sobald du wieder online bist.',
   'toast.workoutDiscarded': 'Training verworfen',
 
@@ -591,6 +633,27 @@ const de: Dictionary = {
 };
 
 const es: Dictionary = {
+  'workout.exerciseCount.one': '1 ejercicio',
+  'exercises.count.one': '1 ejercicio',
+  'log.setCount.one': '1 serie',
+  'history.workoutCount': '{count} entrenos',
+  'history.workoutCount.one': '1 entreno',
+  'history.title': 'Historial de entrenos',
+  'history.thisWeek': 'Esta semana',
+  'history.lastWeek': 'Semana pasada',
+  'history.empty': 'Los entrenos terminados aparecen aquí, por semanas.',
+  'history.loadFailed': 'No se pudo cargar el historial.',
+  'history.more': 'Ver entrenos anteriores',
+  'history.loading': 'Cargando…',
+  'history.delete': 'Eliminar entreno',
+  'confirm.deleteWorkout': '¿Eliminar el entreno «{name}»? No se puede deshacer.',
+  'toast.workoutDeleted': 'Entreno eliminado',
+  'log.lastTime': 'Última vez ({date}):',
+  'log.lastSummary': '{sets} series, mejor {best}',
+  'log.beatIt': 'Para superarlo: {targets}',
+  'log.or': ' o ',
+  'log.repsOnly': '{reps} reps',
+
   'workout.start': 'Empezar entreno',
   'workout.startEmpty': 'Empezar entreno vacío',
   'workout.emptyName': 'Entreno',
@@ -629,7 +692,7 @@ const es: Dictionary = {
   'confirm.finishIncomplete': 'Hay series sin marcar. Solo se guardan las marcadas. ¿Terminar igualmente?',
   'confirm.removeSet': '¿Quitar la serie {n}?',
   'confirm.removeWorkoutExercise': '¿Quitar este ejercicio y sus series del entreno?',
-  'toast.workoutSaved': 'Entreno guardado · {duration} · {sets} series',
+  'toast.workoutSaved': 'Entreno guardado · {duration} · {sets}',
   'toast.workoutPending': 'Guardado en este dispositivo: se subirá cuando vuelvas a tener conexión.',
   'toast.workoutDiscarded': 'Entreno descartado',
 
@@ -882,6 +945,27 @@ const es: Dictionary = {
 };
 
 const tr: Dictionary = {
+  'workout.exerciseCount.one': '1 egzersiz',
+  'exercises.count.one': '1 egzersiz',
+  'log.setCount.one': '1 set',
+  'history.workoutCount': '{count} antrenman',
+  'history.workoutCount.one': '1 antrenman',
+  'history.title': 'Antrenman geçmişi',
+  'history.thisWeek': 'Bu hafta',
+  'history.lastWeek': 'Geçen hafta',
+  'history.empty': 'Biten antrenmanlar burada haftalara göre görünür.',
+  'history.loadFailed': 'Antrenman geçmişi yüklenemedi.',
+  'history.more': 'Daha eski antrenmanlar',
+  'history.loading': 'Yükleniyor…',
+  'history.delete': 'Antrenmanı sil',
+  'confirm.deleteWorkout': '“{name}” antrenmanı silinsin mi? Bu geri alınamaz.',
+  'toast.workoutDeleted': 'Antrenman silindi',
+  'log.lastTime': 'Son kez ({date}):',
+  'log.lastSummary': '{sets} set, en iyi {best}',
+  'log.beatIt': 'Geçmek için: {targets}',
+  'log.or': ' ya da ',
+  'log.repsOnly': '{reps} tekrar',
+
   'workout.start': 'Antrenmana başla',
   'workout.startEmpty': 'Boş antrenman başlat',
   'workout.emptyName': 'Antrenman',
@@ -920,7 +1004,7 @@ const tr: Dictionary = {
   'confirm.finishIncomplete': 'Bazı setler işaretlenmedi. Yalnızca işaretli setler kaydedilir — yine de bitirilsin mi?',
   'confirm.removeSet': '{n}. set kaldırılsın mı?',
   'confirm.removeWorkoutExercise': 'Bu egzersiz ve setleri antrenmandan kaldırılsın mı?',
-  'toast.workoutSaved': 'Antrenman kaydedildi · {duration} · {sets} set',
+  'toast.workoutSaved': 'Antrenman kaydedildi · {duration} · {sets}',
   'toast.workoutPending': 'Bu cihaza kaydedildi — tekrar çevrimiçi olunca yüklenecek.',
   'toast.workoutDiscarded': 'Antrenman silindi',
 
@@ -1180,7 +1264,9 @@ export type Translate = (key: TranslationKey, vars?: Record<string, string | num
 export function translator(language: Language): Translate {
   const dict = DICTIONARIES[language] ?? en;
   return (key, vars) => {
-    const template = dict[key] ?? en[key] ?? key;
+    // `count: 1` picks the `<key>.one` form when there is one ("1 set", not "1 sets").
+    const singular = vars?.count === 1 ? (`${key}.one` as TranslationKey) : null;
+    const template = (singular && (dict[singular] ?? en[singular])) || dict[key] || en[key] || key;
     if (!vars) return template;
     return Object.entries(vars).reduce(
       (out, [name, value]) => out.replaceAll(`{${name}}`, String(value)),

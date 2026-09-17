@@ -1,5 +1,5 @@
-import { NOTES_MAX, REST_OPTIONS, TARGET_SETS } from './constants';
-import type { Exercise, Routine, RoutineExercise } from './types';
+import { NOTES_MAX, REST_OPTIONS, SET_KINDS, TARGET_SETS } from './constants';
+import type { Exercise, Routine, RoutineExercise, SetKind, Workout } from './types';
 
 /**
  * Pure mapping between workout database rows and app types — no client, so it's testable.
@@ -85,5 +85,63 @@ export function routineToArgs(routine: Routine, position: number): SaveRoutineAr
       rest_seconds: REST_OPTIONS.includes(e.restSeconds) ? e.restSeconds : null,
       notes: e.notes.slice(0, NOTES_MAX),
     })),
+  };
+}
+
+export type WorkoutRow = {
+  id: string;
+  routine_id: string | null;
+  name: string;
+  started_at: string;
+  finished_at: string | null;
+  notes: string | null;
+  workout_exercises:
+    | Array<{
+        id: string;
+        exercise_id: string;
+        position: number;
+        notes: string | null;
+        workout_sets:
+          | Array<{
+              id: string;
+              position: number;
+              kind: string;
+              weight_kg: number | string | null;
+              reps: number | null;
+              completed: boolean;
+            }>
+          | null;
+      }>
+    | null;
+};
+
+/** numeric comes back from PostgREST as a number (or a string for big values); NULL stays blank. */
+const numText = (value: number | string | null) => (value === null || value === '' ? '' : String(Number(value)));
+
+export function rowToWorkout(row: WorkoutRow): Workout {
+  return {
+    id: row.id,
+    routineId: row.routine_id,
+    name: row.name,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    notes: row.notes ?? '',
+    exercises: [...(row.workout_exercises ?? [])]
+      .sort((a, b) => a.position - b.position)
+      .map((e) => ({
+        id: e.id,
+        exerciseId: e.exercise_id,
+        notes: e.notes ?? '',
+        restSeconds: null,
+        sets: [...(e.workout_sets ?? [])]
+          .sort((a, b) => a.position - b.position)
+          .map((s) => ({
+            id: s.id,
+            kind: SET_KINDS.includes(s.kind as SetKind) ? (s.kind as SetKind) : 'normal',
+            weightKg: numText(s.weight_kg),
+            reps: numText(s.reps),
+            completed: s.completed,
+          })),
+      })),
   };
 }
