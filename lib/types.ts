@@ -58,24 +58,6 @@ export type ArchivedWeek = {
   archivedAt: string;
 };
 
-export type DisplayPeriod = {
-  id: string;
-  mode: ArchiveViewMode;
-  label: string;
-  subLabel: string;
-  periodStart: string;
-  periodEnd: string;
-  avgBurn: number | null;
-  avgEat: number | null;
-  avgDeficit: number | null;
-  avgProtein: number | null;
-  avgCarb: number | null;
-  avgFat: number | null;
-  weight: number | null;
-  days: DayRow[];
-  sourceIds: string[];
-};
-
 /** Cut goal. Raw input strings, like DayRow — blank means "not set". */
 export type Goal = {
   targetWeight: string;
@@ -121,7 +103,7 @@ export type StoredData = {
   history?: ArchivedWeek[];
 };
 
-export type Tab = 'week' | 'archive' | 'trends';
+export type Tab = 'week' | 'progress';
 
 export type WeekSummary = {
   burn: number | null;

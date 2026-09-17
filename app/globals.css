@@ -8,6 +8,8 @@
   --tooltip-bg: #ffffff;
   --tooltip-border: #e4e4e7;
   --tooltip-text: #18181b;
+  --chart-weight: #e87ba4;
+  --chart-trend: #2a78d6;
 }
 
 .dark {
@@ -16,6 +18,8 @@
   --tooltip-bg: #18181b;
   --tooltip-border: #3f3f46;
   --tooltip-text: #f4f4f5;
+  --chart-weight: #d55181;
+  --chart-trend: #3987e5;
 }
 
 @layer base {

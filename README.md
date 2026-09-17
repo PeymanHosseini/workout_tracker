@@ -4,8 +4,8 @@ A calorie-deficit tracker for a cut: log what you burn and eat each day, weigh i
 like it, and see whether the scale agrees with your deficit.
 
 - Day-by-day logging of burn, eat, carbs, fat, protein — blank means "not tracked", never zero
-- Weigh in any day; trends use a 7-day moving average
-- Weekly archive with a monthly view, and any archived day can be edited later
+- Weigh in any day; the weight chart shows a 7-day moving average
+- Swipe the calendar back through archived weeks and edit any day; History lists them by month
 - Goal: target weight, measured rate of loss, and a projected finish date
 - Estimated real maintenance calories (TDEE) from your own intake vs the scale
 - Accounts: sign in by email, each user sees only their own data

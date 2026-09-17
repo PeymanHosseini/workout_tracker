@@ -79,6 +79,9 @@ export const CHART_COLORS = {
   fat: '#f97316',
   weight: '#fb7185',
   weightAvg: '#fbbf24',
+  /** Weight chart: raw weigh-ins vs the 7-day trend (validated pair, stepped per theme). */
+  weighIn: 'var(--chart-weight)',
+  trend: 'var(--chart-trend)',
   grid: 'var(--chart-grid)',
   axis: 'var(--chart-axis)',
 };

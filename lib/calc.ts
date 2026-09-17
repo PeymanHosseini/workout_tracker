@@ -20,7 +20,6 @@ import type {
   DaySource,
   Language,
   DayRow,
-  DisplayPeriod,
   StoredData,
   ThemeMode,
   WeekStartDay,
@@ -151,6 +150,19 @@ export function fmtDate(d: string): string {
   return `${parseInt(day, 10)}/${parseInt(m, 10)}/${y.slice(2)}`;
 }
 
+/** Short day + month for chart axes and lists, e.g. "17 Sep" (locale-aware). */
+export function shortDate(date: string, locale = 'en-GB'): string {
+  if (!date) return '—';
+  return new Date(`${date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+}
+
+/** A date range as short as it can be: "6–12 Sept", or "30 Aug – 5 Sept" across months. */
+export function shortDateRange(start: string, end: string, locale = 'en-GB'): string {
+  if (!start || !end) return shortDate(start || end, locale);
+  const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+  return format.formatRange(new Date(`${start}T12:00:00`), new Date(`${end}T12:00:00`));
+}
+
 export function monthLabelFromDate(date: string, locale = 'en-GB'): string {
   if (!date) return '—';
   const dt = new Date(`${date}T12:00:00`);
@@ -216,21 +228,6 @@ export function weekSummary(week: DayRow[]): WeekSummary {
     fat: average(week.map((r) => toNum(r.fat))),
     weight: average(week.map((r) => toNum(r.weight))),
   };
-}
-
-/** Total energy deficit across every logged day in a set of rows. */
-export function totalDeficit(rows: DayRow[]): number {
-  return sum(
-    rows.map((r) => {
-      const b = toNum(r.burn);
-      const e = toNum(r.eat);
-      return b !== null && e !== null ? b - e : null;
-    }),
-  );
-}
-
-export function expectedFatLossKg(deficitKcal: number): number {
-  return deficitKcal / KCAL_PER_KG;
 }
 
 export function sortHistoryByDate(history: ArchivedWeek[]): ArchivedWeek[] {
@@ -370,71 +367,6 @@ export function updateArchivedDay(
 }
 
 /**
- * For each monthly period, the weekly periods with at least one day in that month (newest first).
- * A week that spans two months is listed under both.
- */
-export function groupWeeksByMonth(
-  weekly: DisplayPeriod[],
-  monthly: DisplayPeriod[],
-): Record<string, DisplayPeriod[]> {
-  const out: Record<string, DisplayPeriod[]> = {};
-  for (const month of monthly) {
-    const key = month.periodStart.slice(0, 7);
-    out[month.id] = weekly.filter((w) => w.days.some((d) => d.date.startsWith(key))).reverse();
-  }
-  return out;
-}
-
-export function buildMonthlyPeriods(history: ArchivedWeek[], locale = 'en-GB'): DisplayPeriod[] {
-  const dayMap = new Map<string, { row: DayRow; archivedAt: string; sourceId: string }>();
-
-  for (const week of history) {
-    for (const row of week.days) {
-      if (!row.date) continue;
-      const current = dayMap.get(row.date);
-      if (!current || week.archivedAt >= current.archivedAt) {
-        dayMap.set(row.date, { row, archivedAt: week.archivedAt, sourceId: week.id });
-      }
-    }
-  }
-
-  const groups = new Map<string, { days: DayRow[]; sourceIds: Set<string> }>();
-
-  for (const [date, payload] of [...dayMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    const monthKey = date.slice(0, 7);
-    if (!groups.has(monthKey)) groups.set(monthKey, { days: [], sourceIds: new Set() });
-    const target = groups.get(monthKey)!;
-    target.days.push(payload.row);
-    target.sourceIds.add(payload.sourceId);
-  }
-
-  return [...groups.entries()].map(([monthKey, group]) => {
-    const days = [...group.days].sort((a, b) => a.date.localeCompare(b.date));
-    const summary = weekSummary(days);
-    const start = days[0]?.date ?? `${monthKey}-01`;
-    const end = days[days.length - 1]?.date ?? `${monthKey}-01`;
-
-    return {
-      id: `month-${monthKey}`,
-      mode: 'monthly',
-      label: monthLabelFromDate(start, locale),
-      subLabel: `${fmtDate(start)} – ${fmtDate(end)}`,
-      periodStart: start,
-      periodEnd: end,
-      avgBurn: summary.burn,
-      avgEat: summary.eat,
-      avgDeficit: summary.deficit,
-      avgProtein: summary.protein,
-      avgCarb: summary.carb,
-      avgFat: summary.fat,
-      weight: summary.weight,
-      days,
-      sourceIds: [...group.sourceIds],
-    };
-  });
-}
-
-/**
  * The swipeable calendar: consecutive 7-day pages ending with the live week, going back to the
  * earliest tracked day. Pages follow the calendar rather than how weeks happened to be archived
  * (older archives may start on a different weekday), and each day points at where its data is
@@ -504,29 +436,17 @@ export function collectDailyRows(history: ArchivedWeek[]): DayRow[] {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function buildWeeklyPeriods(history: ArchivedWeek[]): DisplayPeriod[] {
-  return history.map((w, i) => ({
-    id: w.id,
-    mode: 'weekly',
-    label: w.weekStart ? `${fmtDate(w.weekStart)} – ${fmtDate(w.weekEnd)}` : `Week ${i + 1}`,
-    subLabel: `Start day: ${w.weekStartDay} · Archived ${new Date(w.archivedAt).toLocaleDateString()}`,
-    periodStart: w.weekStart,
-    periodEnd: w.weekEnd,
-    avgBurn: w.avgBurn,
-    avgEat: w.avgEat,
-    avgDeficit: w.avgDeficit,
-    avgProtein: w.avgProtein,
-    avgCarb: w.avgCarb,
-    avgFat: w.avgFat,
-    weight: w.avgWeight,
-    days: w.days,
-    sourceIds: [w.id],
-  }));
-}
-
 /** Days since the epoch for a YYYY-MM-DD string, anchored at noon. */
 function dayNumber(date: string): number {
   return Math.round(new Date(`${date}T12:00:00`).getTime() / 86400000);
+}
+
+/** Rows dated within the last `windowDays` days, counted back from the latest dated row. */
+export function rowsInLastDays(rows: DayRow[], windowDays: number): DayRow[] {
+  const dated = rows.filter((r) => r.date);
+  if (!dated.length) return [];
+  const latest = Math.max(...dated.map((r) => dayNumber(r.date)));
+  return dated.filter((r) => latest - dayNumber(r.date) < windowDays);
 }
 
 /**
@@ -650,24 +570,40 @@ export function daysSince(iso: string | undefined, now: Date = new Date()): numb
   return Math.floor((now.getTime() - then) / 86400000);
 }
 
+/**
+ * Y axis for the weight chart: hugs the data (1 kg of headroom) so a month of slow loss is
+ * still visible, with whole-number ticks at a round step (1, 2, 5 or 10 kg), at most 6 of them.
+ */
 export function buildWeightAxis(values: number[]) {
   if (!values.length) {
-    return { domain: [50, 100] as [number, number], ticks: [50, 60, 70, 80, 90, 100] };
+    return { domain: [60, 90] as [number, number], ticks: [60, 70, 80, 90] };
   }
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  let lower = Math.floor((min - 5) / 10) * 10;
-  let upper = Math.ceil((max + 5) / 10) * 10;
-
-  if (upper - lower < 20) {
-    lower -= 10;
-    upper += 10;
-  }
+  const low = Math.min(...values) - 1;
+  const high = Math.max(...values) + 1;
+  const step = [1, 2, 5, 10, 20].find((s) => (high - low) / s <= 5) ?? 50;
+  const lower = Math.floor(low / step) * step;
+  const upper = Math.ceil(high / step) * step;
 
   const ticks: number[] = [];
-  for (let t = lower; t <= upper; t += 10) ticks.push(t);
+  for (let v = lower; v <= upper; v += step) ticks.push(v);
   return { domain: [lower, upper] as [number, number], ticks };
+}
+
+/** One month of the history list: the archived weeks that start in it, newest first. */
+export type HistoryMonth = { key: string; label: string; weeks: ArchivedWeek[] };
+
+/** Archived weeks grouped by the month they start in, newest month first. */
+export function groupWeeksByStartMonth(history: ArchivedWeek[], locale = 'en-GB'): HistoryMonth[] {
+  const months = new Map<string, HistoryMonth>();
+  for (const week of sortHistoryByDate(history).reverse()) {
+    const key = week.weekStart.slice(0, 7);
+    if (!key) continue;
+    const month = months.get(key) ?? { key, label: monthLabelFromDate(week.weekStart, locale), weeks: [] };
+    month.weeks.push(week);
+    months.set(key, month);
+  }
+  return [...months.values()];
 }
 
 function isDayRow(value: unknown): value is DayRow {

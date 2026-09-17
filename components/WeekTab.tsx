@@ -147,6 +147,7 @@ export function WeekTab({
   onUpdateRow,
   onUpdateArchivedDay,
   onArchiveWeek,
+  focusDate,
 }: {
   /** The live week. */
   week: DayRow[];
@@ -157,28 +158,35 @@ export function WeekTab({
   onUpdateRow: (index: number, field: keyof DayRow, value: string) => void;
   onUpdateArchivedDay: (weekId: string, index: number, patch: DayPatch) => void;
   onArchiveWeek: () => void;
+  /** Open on the week holding this date (e.g. picked from History) instead of today. */
+  focusDate?: string;
 }) {
   const { t, language } = useT();
   // This screen only renders after the data has loaded — never on the server — so reading the
   // local clock up front is safe, and the first paint already lands on today.
   const [today] = useState(() => todayISO());
   const lastPage = calendar.length - 1;
-  const [page, setPage] = useState(lastPage);
-  const [selected, setSelected] = useState(() => {
-    const index = calendar[lastPage]?.findIndex((d) => d.date === today) ?? -1;
-    return index >= 0 ? index : 0;
+  // Where to open: the focused date's week and day, else today on the current week.
+  const [initial] = useState(() => {
+    const target = focusDate ?? today;
+    const found = calendar.findIndex((days) => days.some((d) => d.date === target));
+    const startPage = found >= 0 ? found : lastPage;
+    const index = calendar[startPage]?.findIndex((d) => d.date === target) ?? -1;
+    return { page: startPage, selected: index >= 0 ? index : 0 };
   });
+  const [page, setPage] = useState(initial.page);
+  const [selected, setSelected] = useState(initial.selected);
   const [showTable, setShowTable] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const isLive = page === lastPage;
   const days = calendar[page] ?? [];
 
-  // Open on the current week, without an animated scroll.
+  // Open on the starting week, without an animated scroll.
   useLayoutEffect(() => {
     const el = scrollerRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, []);
+    if (el) el.scrollLeft = initial.page * el.clientWidth;
+  }, [initial.page]);
 
   // When a week is archived a page is added; if you were on the current week, stay on it.
   const pageCount = useRef(calendar.length);

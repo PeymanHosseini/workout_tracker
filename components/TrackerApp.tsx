@@ -4,43 +4,28 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { DEFAULT_GOAL, DEFAULT_LANGUAGE, DEFAULT_THEME, DEFAULT_WEEK_START } from '../lib/constants';
 import {
   addDays,
-  average,
   buildArchivedWeek,
   buildCalendarWeeks,
-  buildMonthlyPeriods,
-  buildWeeklyPeriods,
-  buildWeightAxis,
   changeWeekStartDay,
   currentWeekRows,
   daysSince,
   collectDailyRowsWithLive,
   defaultWeek,
-  estimateTdee,
-  expectedFatLossKg,
-  fmtDate,
   goalProgress,
-  loggingStreak,
-  groupWeeksByMonth,
   mergeHistory,
-  movingAverage,
   parseStoredData,
   reorderWeekRows,
-  rowHasData,
   rowHasValues,
   sortHistoryByDate,
   summaryToArchivedWeek,
   toISODate,
-  toNum,
-  totalDeficit,
   uid,
   updateArchivedDay,
-  weekSummary,
 } from '../lib/calc';
 import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
 import { applyGlass, applyTheme, readGlass } from '../lib/theme';
 import { I18nProvider, useT } from '../lib/i18n-context';
-import { LOCALES } from '../lib/i18n';
 import type {
   ArchivedWeek,
   ArchiveViewMode,
@@ -53,12 +38,9 @@ import type {
   WeekStartDay,
 } from '../lib/types';
 import { AppSkeleton, BackupNotice, Toast } from './ui';
-import { GoalCard } from './GoalCard';
 import { SettingsPanel } from './SettingsPanel';
 import { WeekTab } from './WeekTab';
-import { WeekCharts } from './WeekCharts';
-import { ArchiveTab } from './ArchiveTab';
-import { TrendsTab, type DailyWeightPoint, type TrendPoint } from './TrendsTab';
+import { ProgressTab } from './ProgressTab';
 
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400');
 
@@ -98,8 +80,8 @@ function TrackerAppInner({
   const [theme, setTheme] = useState<ThemeMode>(DEFAULT_THEME);
   const [lastBackupAt, setLastBackupAt] = useState<string | undefined>(undefined);
   const [screen, setScreen] = useState<Tab>('week');
-  const [openPeriods, setOpenPeriods] = useState<Set<string>>(new Set());
-  const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
+  // A week picked in History: the calendar opens there instead of on today.
+  const [focusDate, setFocusDate] = useState<string | undefined>(undefined);
   const [toast, setToast] = useState({ msg: '', visible: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [glass, setGlass] = useState(false);
@@ -219,13 +201,6 @@ function TrackerAppInner({
   }
 
   // ----- derived data -----
-  const weeklyPeriods = useMemo(() => buildWeeklyPeriods(history), [history]);
-  const monthlyPeriods = useMemo(() => buildMonthlyPeriods(history, LOCALES[language]), [history, language]);
-  const displayPeriods = archiveViewMode === 'weekly' ? weeklyPeriods : monthlyPeriods;
-  const monthWeeks = useMemo(() => groupWeeksByMonth(weeklyPeriods, monthlyPeriods), [weeklyPeriods, monthlyPeriods]);
-
-  const summary = useMemo(() => weekSummary(week), [week]);
-
   const calendar = useMemo(() => buildCalendarWeeks(history, week), [history, week]);
 
   // The header stays clear over the top of the page and frosts once content scrolls under it.
@@ -245,69 +220,6 @@ function TrackerAppInner({
   const backupAgeDays = daysSince(lastBackupAt);
   const backupIsStale = history.length > 0 && (backupAgeDays === null || backupAgeDays >= 14);
 
-  const trendChartData = useMemo<TrendPoint[]>(
-    () =>
-      displayPeriods.map((p, i) => ({
-        period: p.mode === 'monthly' ? p.label : p.periodStart ? fmtDate(p.periodStart) : `P${i + 1}`,
-        Weight: p.weight,
-        Burn: p.avgBurn,
-        Eat: p.avgEat,
-        Deficit: p.avgDeficit,
-      })),
-    [displayPeriods],
-  );
-
-  const dailyWeightData = useMemo<DailyWeightPoint[]>(() => {
-    const weights = dailyRows.map((d) => toNum(d.weight));
-    const trend = movingAverage(weights, 7);
-    return dailyRows
-      .map((d, i) => ({ date: fmtDate(d.date), Weight: weights[i], Trend: trend[i] }))
-      .filter((point) => point.Weight !== null || point.Trend !== null);
-  }, [dailyRows]);
-
-  const weightAxis = useMemo(() => {
-    const values = [
-      ...displayPeriods.map((p) => p.weight),
-      ...dailyRows.map((d) => toNum(d.weight)),
-    ].filter((v): v is number => v !== null);
-    return buildWeightAxis(values);
-  }, [displayPeriods, dailyRows]);
-
-  const trendStats = useMemo(() => {
-    const dayBurns = dailyRows.map((d) => toNum(d.burn));
-    const dayEats = dailyRows.map((d) => toNum(d.eat));
-    const dayDeficits = dailyRows.map((d) => {
-      const burn = toNum(d.burn);
-      const eat = toNum(d.eat);
-      return burn !== null && eat !== null ? burn - eat : null;
-    });
-    const total = totalDeficit(dailyRows);
-    const tdee = estimateTdee(dailyRows);
-    const weights = displayPeriods.map((p) => p.weight).filter((v): v is number => v !== null);
-
-    return {
-      periodsTracked: displayPeriods.length,
-      daysTracked: dailyRows.filter(rowHasValues).length,
-      avgDailyBurn: average(dayBurns),
-      avgDailyEat: average(dayEats),
-      avgDailyDeficit: average(dayDeficits),
-      totalDeficit: total,
-      weightDelta: weights.length >= 2 ? weights[weights.length - 1] - weights[0] : null,
-      expectedLossKg: expectedFatLossKg(total),
-      tdee: tdee.tdee,
-      tdeeDays: tdee.days,
-      tdeeDeficit: tdee.tdee !== null && tdee.avgEat !== null ? tdee.tdee - tdee.avgEat : null,
-      streak: loggingStreak(dailyRows),
-    };
-  }, [dailyRows, displayPeriods]);
-
-  const compareData = useMemo(() => {
-    if (!compareIds) return null;
-    const [a, b] = compareIds.map((id) => displayPeriods.find((p) => p.id === id));
-    if (!a || !b) return null;
-    return { a, b };
-  }, [compareIds, displayPeriods]);
-
   // ----- mutations -----
   function updateRow(index: number, field: keyof DayRow, value: string) {
     setWeek((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
@@ -323,8 +235,6 @@ function TrackerAppInner({
     const item = summaryToArchivedWeek(days, weekStartDay, uid(), new Date().toISOString());
 
     setHistory((prev) => mergeHistory(prev, [item]));
-    setOpenPeriods(new Set());
-    setCompareIds(null);
 
     const lastDate = item.days[item.days.length - 1]?.date;
     const fresh = defaultWeek(weekStartDay);
@@ -347,7 +257,6 @@ function TrackerAppInner({
   function deleteArchivedWeek(id: string) {
     if (!window.confirm(t('confirm.deleteWeek'))) return;
     setHistory((prev) => prev.filter((w) => w.id !== id));
-    if (compareIds?.includes(id)) setCompareIds(null);
     showToast(t('toast.weekRemoved'));
   }
 
@@ -356,15 +265,9 @@ function TrackerAppInner({
     setHistory((prev) => updateArchivedDay(prev, weekId, dayIndex, patch));
   }
 
-  function updateArchivedDayValues(weekId: string, dayIndex: number, patch: DayPatch) {
-    setHistory((prev) => updateArchivedDay(prev, weekId, dayIndex, patch));
-    showToast(t('toast.dayUpdated'));
-  }
-
   function clearArchive() {
     if (!window.confirm(t('confirm.clearArchive'))) return;
     setHistory([]);
-    setCompareIds(null);
     showToast(t('toast.archiveCleared'));
   }
 
@@ -422,8 +325,6 @@ function TrackerAppInner({
 
       // The file on disk is itself a backup: keep its date so the reminder isn't wrong.
       setLastBackupAt(parsed.lastBackupAt ?? new Date().toISOString());
-      setOpenPeriods(new Set());
-      setCompareIds(null);
       showToast(t('toast.imported', { count: importedHistory.length }));
     };
     reader.onerror = () => showToast(t('toast.importRead'));
@@ -431,19 +332,15 @@ function TrackerAppInner({
     e.target.value = '';
   }
 
-  function toggleOpen(id: string) {
-    setOpenPeriods((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  function showScreen(next: Tab) {
+    setFocusDate(undefined);
+    setScreen(next);
   }
 
-  function changeViewMode(mode: ArchiveViewMode) {
-    setArchiveViewMode(mode);
-    setCompareIds(null);
-    setOpenPeriods(new Set());
+  function openWeekInCalendar(date: string) {
+    setFocusDate(date);
+    setScreen('week');
+    window.scrollTo({ top: 0 });
   }
 
   const tabClass = (t: Tab) =>
@@ -504,10 +401,10 @@ function TrackerAppInner({
                 style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
               />
             )}
-            {(['week', 'archive', 'trends'] as Tab[]).map((tab) => (
+            {(['week', 'progress'] as Tab[]).map((tab) => (
               <button
                 key={tab}
-                onClick={() => setScreen(tab)}
+                onClick={() => showScreen(tab)}
                 aria-current={screen === tab ? 'page' : undefined}
                 className={tabClass(tab)}
               >
@@ -541,7 +438,7 @@ function TrackerAppInner({
         {!loaded ? (
           <AppSkeleton />
         ) : (
-        <div key={screen} className="animate-screen-in space-y-8">
+        <div key={`${screen}-${focusDate ?? ''}`} className="animate-screen-in space-y-8">
         {screen === 'week' && (
           <WeekTab
             week={week}
@@ -551,43 +448,20 @@ function TrackerAppInner({
             onUpdateRow={updateRow}
             onUpdateArchivedDay={editArchivedDay}
             onArchiveWeek={archiveWeek}
+            focusDate={focusDate}
           />
         )}
 
-        {screen === 'archive' && (
-          <ArchiveTab
-            displayPeriods={displayPeriods}
-            monthWeeks={monthWeeks}
-            archiveViewMode={archiveViewMode}
-            historyLength={history.length}
-            openPeriods={openPeriods}
-            compareData={compareData}
-            defColor={defColor}
-            onSetViewMode={changeViewMode}
-            onClearArchive={clearArchive}
-            onToggleOpen={toggleOpen}
-            onCompare={(aId, bId) => setCompareIds([aId, bId])}
-            onCloseCompare={() => setCompareIds(null)}
+        {screen === 'progress' && (
+          <ProgressTab
+            goal={goal}
+            goalStats={goalStats}
+            dailyRows={dailyRows}
+            history={history}
+            onGoalChange={setGoal}
+            onOpenWeek={openWeekInCalendar}
             onDeleteWeek={deleteArchivedWeek}
-            onUpdateDay={updateArchivedDayValues}
           />
-        )}
-
-        {screen === 'trends' && (
-          <>
-            <GoalCard goal={goal} progress={goalStats} onChange={setGoal} />
-            <TrendsTab
-              archiveViewMode={archiveViewMode}
-              hasPeriods={displayPeriods.length > 0}
-              trendStats={trendStats}
-              trendChartData={trendChartData}
-              dailyWeightData={dailyWeightData}
-              weightAxis={weightAxis}
-              defColor={defColor}
-              onSetViewMode={changeViewMode}
-            />
-            <WeekCharts week={week} summary={summary} />
-          </>
         )}
         </div>
         )}
@@ -603,11 +477,9 @@ function TrackerAppInner({
         weekStartDay={weekStartDay}
         theme={theme}
         language={language}
-        archiveViewMode={archiveViewMode}
         historyLength={history.length}
         backupAgeDays={backupAgeDays}
         onWeekStartChange={handleWeekStartChange}
-        onArchiveViewModeChange={changeViewMode}
         onThemeChange={setTheme}
         onLanguageChange={onLanguageChange}
         onSignOut={account?.onSignOut}

@@ -51,11 +51,9 @@ weeks, and would work in an iOS app.
 | `middleware.ts` | Refreshes the session cookie on every request; redirects signed-out visitors |
 | `components/TrackerApp.tsx` | Holds all state, loads/saves, header, tab switching |
 | `components/WeekTab.tsx` | Home: swipeable week calendar (‹ › or swipe), editor for the selected day — current or archived — and the visible week's summary |
-| `components/WeekCharts.tsx` | This week's charts and macro averages (on the Trends tab) |
 | `components/NumberInput.tsx` | Every number box. A text input that only ever holds digits and one decimal point |
 | `components/Dropdown.tsx` | Select that opens under its button; rendered into `<body>` so the panel can't clip it |
-| `components/ArchiveTab.tsx` | Past weeks/months, editing an archived day, comparing |
-| `components/TrendsTab.tsx` | Long-run stats and charts |
+| `components/ProgressTab.tsx` | Progress tab: goal, 4 key numbers, weight chart, History (archived weeks by month) |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |
 | `components/SettingsPanel.tsx` | Slide-over from the avatar: account, theme, language, week start, data, sign out |
 | `components/ui.tsx` | Small shared pieces (buttons, cards, toast) |
@@ -98,7 +96,7 @@ Three tables:
 - **`profiles`** — one row per user: goal, week start day, view preference, last backup time.
 
 Weeks and months are therefore *questions asked of dates*, not stored objects. That's why the same
-day can never be counted twice, and why monthly view is just a different grouping.
+day can never be counted twice, and why History can group weeks by month without storing months.
 
 ---
 

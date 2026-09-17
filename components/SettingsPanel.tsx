@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ALL_DAYS, LANGUAGES, THEMES } from '../lib/constants';
 import { useT } from '../lib/i18n-context';
 import { Dropdown } from './Dropdown';
-import type { ArchiveViewMode, Language, ThemeMode, WeekStartDay } from '../lib/types';
+import type { Language, ThemeMode, WeekStartDay } from '../lib/types';
 
 /* ---------- small building blocks ---------- */
 
@@ -162,13 +162,11 @@ export function SettingsPanel({
   onGlassChange,
   email,
   weekStartDay,
-  archiveViewMode,
   theme,
   language,
   historyLength,
   backupAgeDays,
   onWeekStartChange,
-  onArchiveViewModeChange,
   onThemeChange,
   onLanguageChange,
   onSignOut,
@@ -184,13 +182,11 @@ export function SettingsPanel({
   onGlassChange: (on: boolean) => void;
   email?: string;
   weekStartDay: WeekStartDay;
-  archiveViewMode: ArchiveViewMode;
   theme: ThemeMode;
   language: Language;
   historyLength: number;
   backupAgeDays: number | null;
   onWeekStartChange: (day: WeekStartDay) => void;
-  onArchiveViewModeChange: (mode: ArchiveViewMode) => void;
   onThemeChange: (theme: ThemeMode) => void;
   onLanguageChange: (language: Language) => void;
   onSignOut?: () => void;
@@ -352,16 +348,6 @@ export function SettingsPanel({
                 value={weekStartDay}
                 onChange={onWeekStartChange}
                 options={ALL_DAYS.map((day) => ({ value: day, label: t(`day.${day}`) }))}
-              />
-            </Row>
-            <Row label={t('settings.archiveView')}>
-              <Segmented
-                value={archiveViewMode}
-                onChange={onArchiveViewModeChange}
-                options={[
-                  { value: 'weekly', label: t('settings.weekly') },
-                  { value: 'monthly', label: t('settings.monthly') },
-                ]}
               />
             </Row>
           </Group>

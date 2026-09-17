@@ -59,12 +59,11 @@ components/
   TrackerApp.tsx          → state, localStorage persistence, header actions, tab routing
   WeekTab.tsx             → home: swipeable week calendar, editor for the selected day (live or
                             archived), summary of the visible week, archive action
-  WeekCharts.tsx          → the current week's charts + macro averages (shown on Trends)
   Dropdown.tsx            → custom select that opens under its button (portalled to <body>)
   NumberInput.tsx         → the only number box: text input filtered by sanitizeNumber
   GoalCard.tsx            → target weight, progress bar, measured rate, projected date
-  ArchiveTab.tsx          → archived weeks/months list, editable days, compare table
-  TrendsTab.tsx           → trend KPIs (incl. estimated TDEE, streak) + charts
+  ProgressTab.tsx         → goal, 4 key numbers (last 4 weeks), weight chart, History list of
+                            archived weeks by month (a week opens in the calendar via focusDate)
   ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
   LoginForm.tsx           → email one-time-code sign-in
   SettingsPanel.tsx       → slide-over opened from the avatar: account, preferences, data, sign out
@@ -91,10 +90,10 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   as **strings** (raw input); `toNum()` parses them, returning `null` for blanks.
 - Archiving snapshots the week into an `ArchivedWeek` (with `days` + pre-computed averages) and
   pushes it into `history`. `history` is **always kept sorted** by `weekStart`.
-- The archive can be viewed **weekly** (one entry per archived week) or **monthly**
-  (`buildMonthlyPeriods` re-buckets days by calendar month). Both produce a `DisplayPeriod`.
-  In monthly view each month lists its archived weeks (`groupWeeksByMonth`; a week spanning two
-  months appears under both).
+- There is no separate archive screen: the Week calendar pages back through archived weeks
+  (`buildCalendarWeeks`) and edits them there. Progress → History lists archived weeks grouped by
+  the month they start in (`groupWeeksByStartMonth`); tapping one opens the calendar on it.
+  `archiveViewMode` is still stored for compatibility but no longer shown.
 - Archived days are editable in place (`updateArchivedDay`), which recomputes that week's averages
   but keeps its `id`, `archivedAt`, `weekStart`/`weekEnd`. Date and day name are not editable.
 - A **goal** is `{ targetWeight, weeklyRate }` (raw strings, blank = not set). `goalProgress`
@@ -171,7 +170,7 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
 6. **Never write a value the user didn't log.** Archiving used to copy last week's weight into the
    new week, inventing a weigh-in. Derived stats stay `null` until there's enough real data
    (`estimateTdee` needs 10+ intake days, `weightSlopePerWeek` 3 weigh-ins spanning a week).
-7. Trends read `collectDailyRowsWithLive(history, week)` so the **current week counts too**;
+7. Progress reads `collectDailyRowsWithLive(history, week)` so the **current week counts too**;
    an archived day wins over a live row for the same date.
 8. The home calendar is `buildCalendarWeeks(history, week)`: calendar-aligned 7-day pages ending
    with the live week. Each `CalendarDay` carries a `source` (live index, or archived week id +

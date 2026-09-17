@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { fmt, fmtDate, fmtSigned } from '../lib/calc';
+import { fmt, fmtSigned, shortDate } from '../lib/calc';
+import { LOCALES } from '../lib/i18n';
 import type { Goal, GoalProgress } from '../lib/types';
 import { useT } from '../lib/i18n-context';
 import { Btn } from './ui';
@@ -18,7 +19,7 @@ export function GoalCard({
   progress: GoalProgress;
   onChange: (goal: Goal) => void;
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [editing, setEditing] = useState(false);
   const hasGoal = progress.target !== null;
 
@@ -116,7 +117,7 @@ export function GoalCard({
         </span>
         {etaDate && (
           <span>
-            {t('goal.atThisRate')} <span className="font-semibold text-zinc-700 dark:text-zinc-300">{fmtDate(etaDate)}</span>
+            {t('goal.atThisRate')} <span className="font-semibold text-zinc-700 dark:text-zinc-300">{shortDate(etaDate, LOCALES[language])}</span>
           </span>
         )}
       </div>
