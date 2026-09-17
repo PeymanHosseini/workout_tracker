@@ -19,6 +19,8 @@ import type { Exercise, LastPerformance, PreviousSet, Workout, WorkoutExercise, 
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import type { WorkoutSessionApi } from '../lib/use-workout-session';
 import { Dropdown } from './Dropdown';
+import { ExerciseThumb, useCatalog } from './ExerciseThumb';
+import type { CatalogExercise } from '../lib/exercise-catalog';
 import { ExercisePicker } from './ExercisePicker';
 import { exerciseMeta, optionToRest, restOptions, restToOption } from './exercise-labels';
 import { NumberInput } from './NumberInput';
@@ -55,6 +57,7 @@ export function ActiveWorkout({
   const now = useNow(1000);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const catalog = useCatalog();
 
   const byId = useMemo(() => new Map(library.exercises.map((e) => [e.id, e])), [library.exercises]);
   const inWorkout = useMemo(() => new Set(workout.exercises.map((e) => e.exerciseId)), [workout.exercises]);
@@ -148,6 +151,7 @@ export function ActiveWorkout({
           key={exercise.id}
           item={exercise}
           exercise={byId.get(exercise.exerciseId)}
+          catalog={catalog}
           last={api.previous[exercise.exerciseId]}
           onRest={(restSeconds) => patchExercise(exercise.id, (e) => ({ ...e, restSeconds }))}
           onSetChange={(setId, change) => patchSet(exercise.id, setId, change)}
@@ -240,6 +244,7 @@ const setGrid = 'grid grid-cols-[1.75rem_minmax(0,1fr)_4.25rem_3.75rem_2.5rem] i
 function ExerciseCard({
   item,
   exercise,
+  catalog,
   last,
   onRest,
   onSetChange,
@@ -250,6 +255,7 @@ function ExerciseCard({
 }: {
   item: WorkoutExercise;
   exercise: Exercise | undefined;
+  catalog: CatalogExercise[] | null;
   last: LastPerformance | undefined;
   onRest: (seconds: number | null) => void;
   onSetChange: (setId: string, change: (s: WorkoutSet) => WorkoutSet) => void;
@@ -267,7 +273,10 @@ function ExerciseCard({
   return (
     <section className="surface p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        {exercise && (
+          <ExerciseThumb name={exercise.name} catalogId={exercise.catalogId} catalog={catalog} size="md" zoomable />
+        )}
+        <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-blue-600 dark:text-blue-400">
             {exercise?.name ?? t('routine.missingExercise')}
           </h2>

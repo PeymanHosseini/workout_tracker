@@ -19,8 +19,11 @@ import {
 } from '../lib/calc';
 import { LOCALES } from '../lib/i18n';
 import { useT } from '../lib/i18n-context';
-import type { ArchivedWeek, DayRow, Goal, GoalProgress } from '../lib/types';
+import type { ArchivedWeek, DayRow, Exercise, Goal, GoalProgress, WeekStartDay, Workout } from '../lib/types';
+
+export type ProgressView = 'body' | 'training';
 import { GoalCard } from './GoalCard';
+import { TrainingProgress } from './TrainingProgress';
 import { KpiCard } from './ui';
 
 type Range = 30 | 90 | 'all';
@@ -43,7 +46,19 @@ export function ProgressTab({
   onGoalChange,
   onOpenWeek,
   onDeleteWeek,
+  view,
+  onViewChange,
+  training,
 }: {
+  view: ProgressView;
+  onViewChange: (view: ProgressView) => void;
+  /** Present when workouts are available (signed in). */
+  training?: {
+    status: 'idle' | 'loading' | 'ready' | 'error';
+    workouts: Workout[];
+    exercises: Exercise[];
+    weekStartDay: WeekStartDay;
+  };
   goal: Goal;
   goalStats: GoalProgress;
   /** Every tracked day, archived and live, oldest first. */
@@ -53,12 +68,41 @@ export function ProgressTab({
   onOpenWeek: (date: string) => void;
   onDeleteWeek: (id: string) => void;
 }) {
+  const { t } = useT();
+  const shown = training ? view : 'body';
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5">
-      <GoalCard goal={goal} progress={goalStats} onChange={onGoalChange} />
-      <KeyNumbers dailyRows={dailyRows} ratePerWeek={goalStats.ratePerWeek} />
-      <WeightChart dailyRows={dailyRows} />
-      <History history={history} onOpenWeek={onOpenWeek} onDeleteWeek={onDeleteWeek} />
+      {training && (
+        <div className="track grid grid-cols-2 rounded-2xl p-1" role="tablist" aria-label={t('nav.progress')}>
+          {(['body', 'training'] as ProgressView[]).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={shown === v}
+              onClick={() => onViewChange(v)}
+              className={`rounded-xl py-2 text-sm font-semibold transition-all duration-300 ease-sheet ${
+                shown === v ? 'thumb text-zinc-900 dark:text-zinc-100' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              {t(v === 'body' ? 'progress.body' : 'progress.training')}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {shown === 'body' ? (
+        <div key="body" className="animate-fade-up space-y-5">
+          <GoalCard goal={goal} progress={goalStats} onChange={onGoalChange} />
+          <KeyNumbers dailyRows={dailyRows} ratePerWeek={goalStats.ratePerWeek} />
+          <WeightChart dailyRows={dailyRows} />
+          <History history={history} onOpenWeek={onOpenWeek} onDeleteWeek={onDeleteWeek} />
+        </div>
+      ) : (
+        <div key="training" className="animate-fade-up">
+          <TrainingProgress {...training!} />
+        </div>
+      )}
     </div>
   );
 }

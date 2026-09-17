@@ -2,11 +2,10 @@ import { useMemo, useState } from 'react';
 import { completedSets, formatDuration, newId } from '../lib/calc';
 import { useT } from '../lib/i18n-context';
 import type { Exercise, Routine, WeekStartDay } from '../lib/types';
-import type { WorkoutHistoryApi } from '../lib/use-workout-history';
+import type { FinishedWorkouts } from '../lib/use-finished-workouts';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import type { WorkoutSessionApi } from '../lib/use-workout-session';
 import { ActiveWorkout, useNow } from './ActiveWorkout';
-import { exerciseMeta } from './exercise-labels';
 import { RoutineEditor } from './RoutineEditor';
 import { WorkoutHistory } from './WorkoutHistory';
 import { Btn } from './ui';
@@ -26,7 +25,7 @@ export function WorkoutTab({
 }: {
   library: WorkoutLibrary;
   session: WorkoutSessionApi;
-  history: WorkoutHistoryApi;
+  history: FinishedWorkouts;
   weekStartDay: WeekStartDay;
   onToast: (message: string) => void;
 }) {
@@ -151,7 +150,6 @@ export function WorkoutTab({
         onToast={onToast}
       />
 
-      <ExerciseLibrary library={library} onToast={onToast} />
     </div>
   );
 }
@@ -201,106 +199,6 @@ function RoutineCard({
           <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
         </svg>
       </button>
-    </li>
-  );
-}
-
-function ExerciseLibrary({ library, onToast }: { library: WorkoutLibrary; onToast: (message: string) => void }) {
-  const { t } = useT();
-  const [open, setOpen] = useState(false);
-  const visible = library.exercises.filter((e) => !e.archivedAt);
-  const hidden = library.exercises.filter((e) => e.archivedAt);
-
-  async function remove(exercise: Exercise) {
-    if (!window.confirm(t('confirm.removeExercise', { name: exercise.name }))) return;
-    try {
-      const result = await library.removeExercise(exercise.id);
-      onToast(result === 'deleted' ? t('toast.exerciseRemoved') : t('toast.exerciseHidden'));
-    } catch {
-      onToast(t('workout.saveFailed'));
-    }
-  }
-
-  async function restore(exercise: Exercise) {
-    try {
-      await library.restoreExercise(exercise.id);
-      onToast(t('toast.exerciseRestored'));
-    } catch {
-      onToast(t('workout.saveFailed'));
-    }
-  }
-
-  return (
-    <section className="surface overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.03]"
-      >
-        <span className="text-sm font-semibold">{t('exercises.title')}</span>
-        <span className="flex items-center gap-3">
-          <span className="text-xs text-zinc-500">{t('exercises.count', { count: visible.length })}</span>
-          <svg
-            className={`h-4 w-4 text-zinc-400 transition-transform duration-300 ease-sheet ${open ? 'rotate-180' : ''}`}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            aria-hidden
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </span>
-      </button>
-
-      {open && (
-        <div className="animate-fade-in border-t border-zinc-200/70 dark:border-white/5">
-          {visible.length === 0 && hidden.length === 0 && (
-            <p className="px-5 py-6 text-center text-sm text-zinc-500">{t('exercises.empty')}</p>
-          )}
-          <ul>
-            {visible.map((exercise) => (
-              <LibraryRow key={exercise.id} exercise={exercise} onAction={() => void remove(exercise)} />
-            ))}
-            {hidden.map((exercise) => (
-              <LibraryRow key={exercise.id} exercise={exercise} hidden onAction={() => void restore(exercise)} />
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function LibraryRow({ exercise, hidden = false, onAction }: { exercise: Exercise; hidden?: boolean; onAction: () => void }) {
-  const { t } = useT();
-  const meta = exerciseMeta(exercise, t);
-  return (
-    <li className="group flex items-center gap-3 border-b border-zinc-200/70 px-5 py-2.5 last:border-b-0 dark:border-white/5">
-      <div className={`min-w-0 flex-1 ${hidden ? 'opacity-50' : ''}`}>
-        <p className="truncate text-sm font-medium">{exercise.name}</p>
-        <p className="truncate text-xs text-zinc-500">
-          {[meta, hidden ? t('exercises.hidden') : ''].filter(Boolean).join(' · ')}
-        </p>
-      </div>
-      {hidden ? (
-        <Btn size="sm" variant="ghost" onClick={onAction}>
-          {t('exercises.restore')}
-        </Btn>
-      ) : (
-        <button
-          type="button"
-          onClick={onAction}
-          aria-label={t('exercises.remove')}
-          title={t('exercises.remove')}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
-          </svg>
-        </button>
-      )}
     </li>
   );
 }

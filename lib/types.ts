@@ -126,6 +126,8 @@ export type Exercise = {
   name: string;
   muscleGroup: string | null;
   equipment: string | null;
+  /** free-exercise-db id, for the picture; null for a custom exercise. */
+  catalogId: string | null;
   /** Set when hidden from pickers; past workouts still reference it. */
   archivedAt: string | null;
 };
@@ -195,4 +197,33 @@ export type WorkoutSession = {
   restEndsAt: number | null;
   /** Length of the running rest timer, for its progress bar. */
   restTotal: number;
+};
+
+// ── Training progress ─────────────────────────────────────────────────────
+
+export type TrainingTotals = { workouts: number; sets: number; volume: number; durationMs: number };
+
+export type TrainingWeek = { start: string; workouts: number; sets: number; volume: number };
+
+export type MuscleStat = {
+  /** A MUSCLE_GROUPS key; exercises without one count as 'other'. */
+  group: string;
+  /** Workouts that trained this group at least once. */
+  sessions: number;
+  sets: number;
+  volume: number;
+  /** Start of the most recent workout that trained it. */
+  lastTrained: string;
+  exercises: Array<{ exerciseId: string; sessions: number; sets: number }>;
+};
+
+/** One workout's result for one exercise. Numbers are null when nothing was logged. */
+export type ExercisePoint = {
+  startedAt: string;
+  topWeight: number | null;
+  /** Estimated one-rep max of the best set (Epley). */
+  e1rm: number | null;
+  volume: number;
+  sets: number;
+  reps: number;
 };

@@ -2,8 +2,8 @@ import './globals.css';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Cut Tracker',
-  description: 'Weekly cut tracker for calories, macros, and daily weigh-ins.',
+  title: 'Fitness Tracker',
+  description: 'Track nutrition, body weight and workouts.',
 };
 
 /**

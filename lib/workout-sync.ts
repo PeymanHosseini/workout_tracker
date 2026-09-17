@@ -11,6 +11,7 @@ export type ExerciseRow = {
   name: string;
   muscle_group: string | null;
   equipment: string | null;
+  catalog_id: string | null;
   archived_at: string | null;
 };
 
@@ -47,6 +48,7 @@ export function rowToExercise(row: ExerciseRow): Exercise {
     name: row.name,
     muscleGroup: row.muscle_group,
     equipment: row.equipment,
+    catalogId: row.catalog_id ?? null,
     archivedAt: row.archived_at,
   };
 }

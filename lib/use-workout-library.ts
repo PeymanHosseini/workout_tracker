@@ -73,20 +73,6 @@ export function useWorkoutLibrary(store: WorkoutStore | undefined, active: boole
     [store],
   );
 
-  const removeExercise = useCallback(
-    async (id: string) => {
-      if (!store) throw new Error('No workout store');
-      const result = await store.removeExercise(id);
-      setExercises((prev) =>
-        result === 'deleted'
-          ? prev.filter((e) => e.id !== id)
-          : prev.map((e) => (e.id === id ? { ...e, archivedAt: new Date().toISOString() } : e)),
-      );
-      return result;
-    },
-    [store],
-  );
-
   const saveRoutine = useCallback(
     async (routine: Routine) => {
       if (!store) throw new Error('No workout store');
@@ -118,7 +104,6 @@ export function useWorkoutLibrary(store: WorkoutStore | undefined, active: boole
     reload,
     createExercise,
     restoreExercise,
-    removeExercise,
     saveRoutine,
     deleteRoutine,
   };

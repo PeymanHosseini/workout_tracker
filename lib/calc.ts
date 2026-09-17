@@ -8,18 +8,20 @@ import {
   DEFAULT_THEME,
   KCAL_PER_KG,
   DEFAULT_REST_SECONDS,
+  MUSCLE_GROUPS,
   NAME_MAX,
   NOTES_MAX,
   REST_OPTIONS,
   SET_KINDS,
   SET_RULES,
-  STARTER_EXERCISES,
   type NumberRule,
 } from './constants';
 import type {
   ArchivedWeek,
   Exercise,
+  ExercisePoint,
   LastPerformance,
+  MuscleStat,
   PreviousSet,
   Routine,
   SetKind,
@@ -28,6 +30,8 @@ import type {
   WorkoutSession,
   WorkoutSet,
   WorkoutWeek,
+  TrainingTotals,
+  TrainingWeek,
   Goal,
   GoalProgress,
   TdeeEstimate,
@@ -42,6 +46,7 @@ import type {
   WeekStartDay,
   WeekSummary,
 } from './types';
+import type { CatalogExercise } from './exercise-catalog';
 
 export function getOrderedDays(startDay: WeekStartDay): WeekStartDay[] {
   const startIndex = ALL_DAYS.indexOf(startDay);
@@ -793,10 +798,40 @@ export function searchExercises(exercises: Exercise[], query: string): Exercise[
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Starter exercises matching a search that the user doesn't already have (in any state). */
-export function starterSuggestions(exercises: Exercise[], query: string) {
-  const owned = new Set(exercises.map((e) => normalizeName(e.name)));
-  return STARTER_EXERCISES.filter((s) => !owned.has(normalizeName(s.name)) && matchesQuery(s.name, query));
+/**
+ * Catalogue entries to offer in the picker, leaving out ones the user already has (by catalogue
+ * id or by name). With no query, the popular list in its own order; otherwise matches, strength
+ * exercises first.
+ */
+export function catalogSuggestions(
+  catalog: CatalogExercise[],
+  exercises: Exercise[],
+  query: string,
+  popularIds: string[],
+  limit = 40,
+): CatalogExercise[] {
+  const ownedIds = new Set(exercises.map((e) => e.catalogId).filter(Boolean));
+  const ownedNames = new Set(exercises.map((e) => normalizeName(e.name)));
+  const available = (c: CatalogExercise) => !ownedIds.has(c.id) && !ownedNames.has(normalizeName(c.name));
+  if (!normalizeName(query)) {
+    const byId = new Map(catalog.map((c) => [c.id, c]));
+    return popularIds.flatMap((id) => {
+      const c = byId.get(id);
+      return c && available(c) ? [c] : [];
+    });
+  }
+  const rank = (c: CatalogExercise) => (c.category === 'strength' ? 0 : c.category === 'stretching' ? 2 : 1);
+  return catalog
+    .filter((c) => available(c) && matchesQuery(c.name, query))
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
+/** The picture id for an exercise: its stored link, or a catalogue entry with the same name. */
+export function resolveCatalogId(exercise: Pick<Exercise, 'name' | 'catalogId'>, catalog: CatalogExercise[] | null) {
+  if (exercise.catalogId) return exercise.catalogId;
+  const name = normalizeName(exercise.name);
+  return catalog?.find((c) => normalizeName(c.name) === name)?.id ?? null;
 }
 
 /** A copy of the list with one item moved; out-of-range moves return the list unchanged. */
@@ -1096,4 +1131,194 @@ export function onlyCompleted(workout: Workout): Workout {
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.completed) }))
       .filter((e) => e.sets.length > 0),
   };
+}
+
+// ── Training progress ─────────────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+
+/** Estimated one-rep max (Epley). A single rep is the weight itself. */
+export function epley(kg: number, reps: number): number {
+  return reps <= 1 ? kg : kg * (1 + reps / 30);
+}
+
+/** Workouts that started within the last `days` days (all of them for null). */
+export function workoutsInLastDays(workouts: Workout[], days: number | null, now: Date = new Date()): Workout[] {
+  if (days === null) return workouts;
+  const since = now.getTime() - days * DAY_MS;
+  return workouts.filter((w) => Date.parse(w.startedAt) >= since);
+}
+
+export function trainingTotals(workouts: Workout[]): TrainingTotals {
+  return workouts.reduce<TrainingTotals>(
+    (acc, w) => ({
+      workouts: acc.workouts + 1,
+      sets: acc.sets + completedSets(w).length,
+      volume: acc.volume + workoutVolume(w),
+      durationMs: acc.durationMs + (workoutDuration(w) ?? 0),
+    }),
+    { workouts: 0, sets: 0, volume: 0, durationMs: 0 },
+  );
+}
+
+/**
+ * Weeks the range covers, for "per week" rates. Counted from the first workout when that is
+ * later than the range start, so a new user's first week isn't averaged over three months.
+ */
+export function weeksCovered(workouts: Workout[], days: number | null, now: Date = new Date()): number {
+  if (!workouts.length) return 1;
+  const first = Math.min(...workouts.map((w) => Date.parse(w.startedAt)));
+  const start = days === null ? first : Math.max(first, now.getTime() - days * DAY_MS);
+  return Math.max(1, Math.ceil((now.getTime() - start) / (7 * DAY_MS)));
+}
+
+/**
+ * Totals per week, oldest first, from the week of `since` (or of the first workout) through the
+ * current week — weeks without training are included as zeros, so gaps show.
+ */
+export function weeklyTraining(
+  workouts: Workout[],
+  startDay: WeekStartDay,
+  since: Date | null,
+  now: Date = new Date(),
+): TrainingWeek[] {
+  if (!workouts.length && !since) return [];
+  const firstWorkout = workouts.length ? new Date(Math.min(...workouts.map((w) => Date.parse(w.startedAt)))) : now;
+  const from = startOfWeek(since ?? firstWorkout, startDay);
+  const weeks = new Map<string, TrainingWeek>();
+  for (let cursor = from; cursor <= now; cursor = addDays(cursor, 7)) {
+    const key = toISODate(cursor);
+    weeks.set(key, { start: key, workouts: 0, sets: 0, volume: 0 });
+  }
+  workouts.forEach((w) => {
+    const week = weeks.get(toISODate(startOfWeek(new Date(w.startedAt), startDay)));
+    if (!week) return;
+    week.workouts += 1;
+    week.sets += completedSets(w).length;
+    week.volume += workoutVolume(w);
+  });
+  return [...weeks.values()];
+}
+
+const muscleOf = (exercise: Exercise | undefined): string =>
+  exercise?.muscleGroup && (MUSCLE_GROUPS as readonly string[]).includes(exercise.muscleGroup)
+    ? exercise.muscleGroup
+    : 'other';
+
+/** Sets, volume and frequency per muscle group, most-trained first. */
+export function muscleGroupStats(workouts: Workout[], exercises: Map<string, Exercise>): MuscleStat[] {
+  const groups = new Map<string, MuscleStat & { sessionIds: Set<string>; byExercise: Map<string, { sessions: Set<string>; sets: number }> }>();
+  workouts.forEach((w) => {
+    w.exercises.forEach((e) => {
+      const done = e.sets.filter((s) => s.completed);
+      if (!done.length) return;
+      const group = muscleOf(exercises.get(e.exerciseId));
+      const stat =
+        groups.get(group) ??
+        { group, sessions: 0, sets: 0, volume: 0, lastTrained: w.startedAt, exercises: [], sessionIds: new Set(), byExercise: new Map() };
+      stat.sessionIds.add(w.id);
+      stat.sets += done.length;
+      stat.volume += done.reduce((sum, s) => {
+        const kg = toNum(s.weightKg);
+        const reps = toNum(s.reps);
+        return kg !== null && reps !== null ? sum + kg * reps : sum;
+      }, 0);
+      if (w.startedAt > stat.lastTrained) stat.lastTrained = w.startedAt;
+      const ex = stat.byExercise.get(e.exerciseId) ?? { sessions: new Set<string>(), sets: 0 };
+      ex.sessions.add(w.id);
+      ex.sets += done.length;
+      stat.byExercise.set(e.exerciseId, ex);
+      groups.set(group, stat);
+    });
+  });
+  return [...groups.values()]
+    .map(({ sessionIds, byExercise, ...stat }) => ({
+      ...stat,
+      sessions: sessionIds.size,
+      exercises: [...byExercise.entries()]
+        .map(([exerciseId, e]) => ({ exerciseId, sessions: e.sessions.size, sets: e.sets }))
+        .sort((a, b) => b.sets - a.sets),
+    }))
+    .sort((a, b) => b.sets - a.sets || a.group.localeCompare(b.group));
+}
+
+/** One exercise across workouts, oldest first. Workouts where it had no ticked set are skipped. */
+export function exerciseHistory(workouts: Workout[], exerciseId: string): ExercisePoint[] {
+  return workouts
+    .flatMap((w) => {
+      const sets = w.exercises
+        .filter((e) => e.exerciseId === exerciseId)
+        .flatMap((e) => workoutSetNumbers(e.sets));
+      if (!sets.length) return [];
+      const weights = sets.map((s) => s.weightKg).filter((kg): kg is number => kg !== null);
+      const e1rms = sets
+        .filter((s) => s.weightKg !== null && s.weightKg > 0 && s.reps !== null && s.reps > 0)
+        .map((s) => epley(s.weightKg!, s.reps!));
+      return [
+        {
+          startedAt: w.startedAt,
+          topWeight: weights.length ? Math.max(...weights) : null,
+          e1rm: e1rms.length ? Math.round(Math.max(...e1rms) * 10) / 10 : null,
+          volume: sets.reduce((sum, s) => (s.weightKg !== null && s.reps !== null ? sum + s.weightKg * s.reps : sum), 0),
+          sets: sets.length,
+          reps: sets.reduce((sum, s) => sum + (s.reps ?? 0), 0),
+        },
+      ];
+    })
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+}
+
+/** Exercise ids by how many workouts they appear in (ticked), most frequent first. */
+export function exercisesByFrequency(workouts: Workout[]): string[] {
+  const counts = new Map<string, number>();
+  workouts.forEach((w) =>
+    new Set(w.exercises.filter((e) => e.sets.some((s) => s.completed)).map((e) => e.exerciseId)).forEach((id) =>
+      counts.set(id, (counts.get(id) ?? 0) + 1),
+    ),
+  );
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+
+/** Whole days since an ISO timestamp, by calendar date (0 = today). */
+export function calendarDaysSince(iso: string, now: Date = new Date()): number {
+  const then = new Date(iso);
+  then.setHours(12, 0, 0, 0);
+  const today = new Date(now);
+  today.setHours(12, 0, 0, 0);
+  return Math.max(0, Math.round((today.getTime() - then.getTime()) / DAY_MS));
+}
+
+// ── Workout calendar ──────────────────────────────────────────────────────
+
+/** Finished workouts by the local calendar day they started on. */
+export function workoutsByDay(workouts: Workout[]): Map<string, Workout[]> {
+  const days = new Map<string, Workout[]>();
+  workouts.forEach((w) => {
+    const key = toISODate(new Date(w.startedAt));
+    days.set(key, [...(days.get(key) ?? []), w]);
+  });
+  return days;
+}
+
+/**
+ * A month as calendar rows of 7 dates (YYYY-MM-DD), starting on the user's week start. Rows
+ * include the neighbouring months' days that complete the first and last week.
+ */
+export function monthGrid(monthStart: string, startDay: WeekStartDay): string[][] {
+  const first = new Date(`${monthStart.slice(0, 7)}-01T12:00:00`);
+  const month = first.getMonth();
+  const rows: string[][] = [];
+  let cursor = startOfWeek(first, startDay);
+  do {
+    rows.push(Array.from({ length: 7 }, (_, i) => toISODate(addDays(cursor, i))));
+    cursor = addDays(cursor, 7);
+  } while (cursor.getMonth() === month);
+  return rows;
+}
+
+/** First day of the month `offset` months from the given one (YYYY-MM-01). */
+export function shiftMonth(monthStart: string, offset: number): string {
+  const d = new Date(`${monthStart.slice(0, 7)}-01T12:00:00`);
+  d.setMonth(d.getMonth() + offset);
+  return toISODate(d).slice(0, 8) + '01';
 }

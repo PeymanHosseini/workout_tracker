@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { cleanName, findExerciseByName, searchExercises, starterSuggestions } from '../lib/calc';
+import { catalogSuggestions, cleanName, findExerciseByName, searchExercises } from '../lib/calc';
+import { POPULAR_CATALOG_IDS } from '../lib/exercise-catalog';
 import { EQUIPMENT, MUSCLE_GROUPS, NAME_MAX, type Equipment, type MuscleGroup } from '../lib/constants';
 import { useT } from '../lib/i18n-context';
 import type { Exercise } from '../lib/types';
@@ -8,6 +9,7 @@ import type { NewExercise } from '../lib/workout-store';
 import { Dropdown } from './Dropdown';
 import { Btn } from './ui';
 import { exerciseMeta } from './exercise-labels';
+import { ExerciseThumb, useCatalog } from './ExerciseThumb';
 
 /**
  * Choose exercises to add to a routine. Tapping toggles a selection (kept in tap order), and
@@ -89,7 +91,11 @@ function PickerDialog({
   }, [onClose]);
 
   const mine = useMemo(() => searchExercises(exercises, query), [exercises, query]);
-  const suggestions = useMemo(() => starterSuggestions(exercises, query), [exercises, query]);
+  const catalog = useCatalog();
+  const suggestions = useMemo(
+    () => (catalog ? catalogSuggestions(catalog, exercises, query, POPULAR_CATALOG_IDS) : []),
+    [catalog, exercises, query],
+  );
   const typedName = cleanName(query);
   const existing = typedName ? findExerciseByName(exercises, typedName) : undefined;
   // Offer to create only a genuinely new name; a hidden match is brought back instead.
@@ -124,6 +130,7 @@ function PickerDialog({
         name: typedName,
         muscleGroup: draft?.muscleGroup || null,
         equipment: draft?.equipment || null,
+        catalogId: null,
       });
       return created.id;
     });
@@ -250,6 +257,7 @@ function PickerDialog({
                 {mine.map((exercise) => (
                   <PickerRow
                     key={exercise.id}
+                    thumb={<ExerciseThumb name={exercise.name} catalogId={exercise.catalogId} catalog={catalog} />}
                     name={exercise.name}
                     meta={exerciseMeta(exercise, t)}
                     selectedAt={selected.indexOf(exercise.id)}
@@ -263,16 +271,21 @@ function PickerDialog({
 
           {suggestions.length > 0 && (
             <>
-              <h3 className={sectionTitle}>{t('picker.suggestions')}</h3>
+              <h3 className={sectionTitle}>{query.trim() ? t('picker.library') : t('picker.popular')}</h3>
               <ul>
                 {suggestions.map((s) => (
                   <PickerRow
-                    key={s.name}
+                    key={s.id}
+                    thumb={<ExerciseThumb name={s.name} catalogId={s.id} />}
                     name={s.name}
                     meta={exerciseMeta(s, t)}
                     selectedAt={-1}
                     disabled={busy}
-                    onClick={() => void run(async () => (await onCreate(s)).id)}
+                    onClick={() =>
+                      void run(async () =>
+                        (await onCreate({ name: s.name, muscleGroup: s.muscleGroup, equipment: s.equipment, catalogId: s.id })).id,
+                      )
+                    }
                   />
                 ))}
               </ul>
@@ -280,6 +293,8 @@ function PickerDialog({
           )}
 
           {hasMatches && createBlock}
+
+          {!catalog && <p className="px-2 py-4 text-center text-xs text-zinc-500">{t('history.loading')}</p>}
 
           {!hasMatches && !canCreate && (
             <p className="px-2 py-10 text-center text-sm text-zinc-500">{t('picker.noMatch')}</p>
@@ -302,6 +317,7 @@ function PickerDialog({
 }
 
 function PickerRow({
+  thumb,
   name,
   meta,
   selectedAt,
@@ -309,6 +325,7 @@ function PickerRow({
   disabled = false,
   onClick,
 }: {
+  thumb: React.ReactNode;
   name: string;
   meta: string;
   /** Position in the selection, or -1. */
@@ -330,6 +347,16 @@ function PickerRow({
           isSelected ? 'bg-blue-50 dark:bg-blue-500/10' : 'hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]'
         }`}
       >
+        {thumb}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{name}</span>
+          {meta && <span className="block truncate text-xs text-zinc-500">{meta}</span>}
+        </span>
+        {inRoutine && (
+          <span className="shrink-0 rounded-full bg-zinc-200/70 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+            {t('picker.inRoutine')}
+          </span>
+        )}
         <span
           aria-hidden
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
@@ -340,15 +367,6 @@ function PickerRow({
         >
           {isSelected ? selectedAt + 1 : '+'}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{name}</span>
-          {meta && <span className="block truncate text-xs text-zinc-500">{meta}</span>}
-        </span>
-        {inRoutine && (
-          <span className="shrink-0 rounded-full bg-zinc-200/70 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-            {t('picker.inRoutine')}
-          </span>
-        )}
       </button>
     </li>
   );

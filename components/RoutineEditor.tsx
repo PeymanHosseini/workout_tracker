@@ -6,6 +6,8 @@ import type { Exercise, Routine, RoutineExercise } from '../lib/types';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import { Dropdown } from './Dropdown';
 import { ExercisePicker } from './ExercisePicker';
+import { ExerciseThumb, useCatalog } from './ExerciseThumb';
+import type { CatalogExercise } from '../lib/exercise-catalog';
 import { exerciseMeta, optionToRest, restOptions, restToOption } from './exercise-labels';
 import { Btn } from './ui';
 
@@ -31,6 +33,7 @@ export function RoutineEditor({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState(false);
+  const catalog = useCatalog();
 
   const byId = useMemo(() => new Map(library.exercises.map((e) => [e.id, e])), [library.exercises]);
   const inRoutine = useMemo(() => new Set(draft.exercises.map((e) => e.exerciseId)), [draft.exercises]);
@@ -150,6 +153,7 @@ export function RoutineEditor({
               index={index}
               count={draft.exercises.length}
               exercise={byId.get(item.exerciseId)}
+              catalog={catalog}
               onPatch={(patch) => patchExercise(index, patch)}
               onMove={(to) => setDraft((prev) => ({ ...prev, exercises: moveItem(prev.exercises, index, to) }))}
               onRemove={() =>
@@ -188,6 +192,7 @@ function ExerciseRow({
   index,
   count,
   exercise,
+  catalog,
   onPatch,
   onMove,
   onRemove,
@@ -196,6 +201,7 @@ function ExerciseRow({
   index: number;
   count: number;
   exercise: Exercise | undefined;
+  catalog: CatalogExercise[] | null;
   onPatch: (patch: Partial<RoutineExercise>) => void;
   onMove: (to: number) => void;
   onRemove: () => void;
@@ -207,9 +213,16 @@ function ExerciseRow({
   return (
     <li className="surface animate-fade-up p-4">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-200/70 text-xs font-semibold tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-          {index + 1}
-        </span>
+        <div className="relative">
+          {exercise ? (
+            <ExerciseThumb name={exercise.name} catalogId={exercise.catalogId} catalog={catalog} size="md" zoomable />
+          ) : (
+            <span className="block h-12 w-12 rounded-xl bg-zinc-200/70 dark:bg-zinc-800" />
+          )}
+          <span className="pointer-events-none absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-semibold tabular-nums text-white shadow dark:bg-white dark:text-zinc-900">
+            {index + 1}
+          </span>
+        </div>
         <div className="min-w-0 flex-1">
           <p className={`truncate text-sm font-semibold ${exercise ? '' : 'italic text-zinc-500'}`}>
             {exercise?.name ?? t('routine.missingExercise')}
@@ -223,7 +236,7 @@ function ExerciseRow({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 pl-9">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 pl-[3.75rem]">
         <div className="flex items-center gap-2">
           <span className="text-xs text-zinc-500">{t('routine.sets')}</span>
           <div className="track flex items-center rounded-full p-0.5">

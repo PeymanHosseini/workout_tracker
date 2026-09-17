@@ -58,7 +58,10 @@ weeks, and would work in an iOS app.
 | `components/RoutineEditor.tsx` | Edit a routine as a draft: name, notes, exercises with sets and rest; saved in one go |
 | `components/ExercisePicker.tsx` | Search, pick several, or create exercises (starter suggestions included) |
 | `components/ActiveWorkout.tsx` | Logging a workout: clock, sets with previous values, rest timer with −/+15 s |
-| `components/WorkoutHistory.tsx` | Past workouts by week; each folds open to show its sets |
+| `components/WorkoutHistory.tsx` | Calendar of training days plus past workouts by week; each opens to show its sets |
+| `components/TrainingProgress.tsx` | Progress → Training: volume per week, muscle-group frequency, per-exercise progress |
+| `components/ExerciseThumb.tsx` | Exercise pictures (free-exercise-db), with a start/end viewer |
+| `lib/exercise-catalog.ts` | The bundled catalogue of ~870 exercises (built by `scripts/build-exercise-catalog.mjs`) |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |
 | `components/SettingsPanel.tsx` | Slide-over from the avatar: account, theme, language, week start, data, sign out |
 | `components/ui.tsx` | Small shared pieces (buttons, cards, toast) |

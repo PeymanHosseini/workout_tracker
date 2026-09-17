@@ -27,7 +27,6 @@ import { localStore, type TrackerStore } from '../lib/storage';
 import { useWorkoutLibrary } from '../lib/use-workout-library';
 import { useWorkoutSession } from '../lib/use-workout-session';
 import { completedSets, formatDuration, onlyCompleted } from '../lib/calc';
-import { useWorkoutHistory } from '../lib/use-workout-history';
 import type { WorkoutStore } from '../lib/workout-store';
 import { applyGlass, applyTheme, readGlass } from '../lib/theme';
 import { I18nProvider, useT } from '../lib/i18n-context';
@@ -47,7 +46,8 @@ import { SettingsPanel } from './SettingsPanel';
 import { WeekTab } from './WeekTab';
 import { WorkoutTab } from './WorkoutTab';
 import { WorkoutChip } from './ActiveWorkout';
-import { ProgressTab } from './ProgressTab';
+import { ProgressTab, type ProgressView } from './ProgressTab';
+import { useFinishedWorkouts } from '../lib/use-finished-workouts';
 
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400');
 
@@ -95,17 +95,19 @@ function TrackerAppInner({
   const [theme, setTheme] = useState<ThemeMode>(DEFAULT_THEME);
   const [lastBackupAt, setLastBackupAt] = useState<string | undefined>(undefined);
   const [screen, setScreen] = useState<Tab>('week');
+  const [progressView, setProgressView] = useState<ProgressView>('body');
+  const trainingActive = screen === 'progress' && progressView === 'training';
+  const finished = useFinishedWorkouts(workoutStore, screen === 'workout' || trainingActive);
   const workouts = useWorkoutLibrary(
     workoutStore,
-    screen === 'workout',
+    screen === 'workout' || trainingActive,
     workoutCacheKey && `${workoutCacheKey}:library`,
   );
-  const workoutHistory = useWorkoutHistory(workoutStore, screen === 'workout');
   const workoutSession = useWorkoutSession(
     workoutStore,
     workoutCacheKey && `${workoutCacheKey}:session`,
     (done) => {
-      workoutHistory.add(onlyCompleted(done));
+      finished.add(onlyCompleted(done));
       showToast(
         t('toast.workoutSaved', {
           duration: formatDuration(Date.parse(done.finishedAt ?? '') - Date.parse(done.startedAt)),
@@ -495,7 +497,7 @@ function TrackerAppInner({
           <WorkoutTab
             library={workouts}
             session={workoutSession}
-            history={workoutHistory}
+            history={finished}
             weekStartDay={weekStartDay}
             onToast={showToast}
           />
@@ -510,6 +512,19 @@ function TrackerAppInner({
             onGoalChange={setGoal}
             onOpenWeek={openWeekInCalendar}
             onDeleteWeek={deleteArchivedWeek}
+            view={progressView}
+            onViewChange={setProgressView}
+            training={
+              workoutStore
+                ? {
+                    // Names and muscle groups come from the library; wait for both.
+                    status: workouts.status === 'error' ? 'error' : workouts.status === 'ready' ? finished.status : 'loading',
+                    workouts: finished.workouts,
+                    exercises: workouts.exercises,
+                    weekStartDay,
+                  }
+                : undefined
+            }
           />
         )}
         </div>

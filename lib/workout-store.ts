@@ -12,7 +12,7 @@ import {
   type WorkoutRow,
 } from './workout-sync';
 
-export type NewExercise = Pick<Exercise, 'name' | 'muscleGroup' | 'equipment'>;
+export type NewExercise = Pick<Exercise, 'name' | 'muscleGroup' | 'equipment' | 'catalogId'>;
 
 /**
  * Persistence for exercises and routines. Unlike the tracker store, which saves a whole
@@ -24,11 +24,6 @@ export interface WorkoutStore {
   createExercise(input: NewExercise): Promise<Exercise>;
   /** Bring a hidden exercise back. */
   restoreExercise(id: string): Promise<void>;
-  /**
-   * Delete an exercise nothing uses yet; one that a routine or workout refers to is hidden
-   * instead, so history keeps its name.
-   */
-  removeExercise(id: string): Promise<'deleted' | 'hidden'>;
   /** Create or replace a routine with its exercise list, atomically. */
   saveRoutine(routine: Routine, position: number): Promise<void>;
   deleteRoutine(id: string): Promise<void>;
@@ -36,19 +31,16 @@ export interface WorkoutStore {
   saveWorkout(payload: WorkoutPayload): Promise<void>;
   /** For each exercise, the completed sets from the last finished workout that had it. */
   lastPerformance(exerciseIds: string[]): Promise<Record<string, LastPerformance>>;
-  /** Finished workouts, newest first; pass the oldest `startedAt` seen to get the next page. */
-  listWorkouts(options: { before?: string; limit: number }): Promise<Workout[]>;
+  /** Finished workouts, newest first. */
+  listWorkouts(options: { limit: number }): Promise<Workout[]>;
   deleteWorkout(id: string): Promise<void>;
 }
 
 export type WorkoutPayload = NonNullable<ReturnType<typeof workoutToSave>>;
 
-const EXERCISE_COLUMNS = 'id, name, muscle_group, equipment, archived_at';
+const EXERCISE_COLUMNS = 'id, name, muscle_group, equipment, catalog_id, archived_at';
 const WORKOUT_COLUMNS =
   'id, routine_id, name, started_at, finished_at, notes, workout_exercises (id, exercise_id, position, notes, workout_sets (id, position, kind, weight_kg, reps, completed))';
-
-/** Postgres "foreign_key_violation": the row is still referenced. */
-const STILL_REFERENCED = '23503';
 
 export function createSupabaseWorkoutStore(client: SupabaseClient, userId: string): WorkoutStore {
   return {
@@ -79,6 +71,7 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
           name: input.name,
           muscle_group: input.muscleGroup,
           equipment: input.equipment,
+          catalog_id: input.catalogId,
         })
         .select(EXERCISE_COLUMNS)
         .single();
@@ -93,21 +86,6 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
         .eq('user_id', userId)
         .eq('id', id);
       if (error) throw new Error(error.message);
-    },
-
-    async removeExercise(id) {
-      const removed = await client.from('exercises').delete().eq('user_id', userId).eq('id', id);
-      if (!removed.error) return 'deleted';
-      if (removed.error.code !== STILL_REFERENCED) throw new Error(removed.error.message);
-
-      const now = new Date().toISOString();
-      const hidden = await client
-        .from('exercises')
-        .update({ archived_at: now, updated_at: now })
-        .eq('user_id', userId)
-        .eq('id', id);
-      if (hidden.error) throw new Error(hidden.error.message);
-      return 'hidden';
     },
 
     async saveRoutine(routine, position) {
@@ -132,16 +110,14 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
       return groupPreviousSets((data as Parameters<typeof groupPreviousSets>[0]) ?? []);
     },
 
-    async listWorkouts({ before, limit }) {
-      let query = client
+    async listWorkouts({ limit }) {
+      const { data, error } = await client
         .from('workouts')
         .select(WORKOUT_COLUMNS)
         .eq('user_id', userId)
         .not('finished_at', 'is', null)
         .order('started_at', { ascending: false })
         .limit(limit);
-      if (before) query = query.lt('started_at', before);
-      const { data, error } = await query;
       if (error) throw new Error(error.message);
       return ((data as WorkoutRow[]) ?? []).map(rowToWorkout);
     },
