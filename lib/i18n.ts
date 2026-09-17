@@ -135,6 +135,8 @@ const en = {
   'trends.seriesTrend': 'Trend',
 
   'settings.title': 'Settings',
+  'settings.close': 'Close',
+  'settings.preferences': 'Preferences',
   'settings.subtitle': 'Preferences are saved to your account.',
   'settings.account': 'Account',
   'settings.signedIn': 'Signed in',
@@ -337,6 +339,8 @@ const de: Dictionary = {
   'trends.seriesTrend': 'Trend',
 
   'settings.title': 'Einstellungen',
+  'settings.close': 'Schließen',
+  'settings.preferences': 'Präferenzen',
   'settings.subtitle': 'Einstellungen werden in deinem Konto gespeichert.',
   'settings.account': 'Konto',
   'settings.signedIn': 'Angemeldet',
@@ -536,6 +540,8 @@ const es: Dictionary = {
   'trends.seriesTrend': 'Tendencia',
 
   'settings.title': 'Ajustes',
+  'settings.close': 'Cerrar',
+  'settings.preferences': 'Preferencias',
   'settings.subtitle': 'Las preferencias se guardan en tu cuenta.',
   'settings.account': 'Cuenta',
   'settings.signedIn': 'Sesión iniciada',
@@ -735,6 +741,8 @@ const tr: Dictionary = {
   'trends.seriesTrend': 'Eğilim',
 
   'settings.title': 'Ayarlar',
+  'settings.close': 'Kapat',
+  'settings.preferences': 'Tercihler',
   'settings.subtitle': 'Tercihler hesabına kaydedilir.',
   'settings.account': 'Hesap',
   'settings.signedIn': 'Giriş yapıldı',

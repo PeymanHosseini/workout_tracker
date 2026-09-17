@@ -110,9 +110,6 @@ export type StoredData = {
 
 export type Tab = 'week' | 'archive' | 'trends';
 
-/** Settings is reached from the account menu rather than the tab bar. */
-export type Screen = Tab | 'settings';
-
 export type WeekSummary = {
   burn: number | null;
   eat: number | null;

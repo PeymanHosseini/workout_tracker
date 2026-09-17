@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_GOAL, DEFAULT_LANGUAGE, DEFAULT_THEME, DEFAULT_WEEK_START } from '../lib/constants';
 import {
   addDays,
@@ -47,14 +47,13 @@ import type {
   DayRow,
   Goal,
   Language,
-  Screen,
   Tab,
   ThemeMode,
   WeekStartDay,
 } from '../lib/types';
 import { BackupNotice, Btn, Toast } from './ui';
 import { GoalCard } from './GoalCard';
-import { SettingsTab } from './SettingsTab';
+import { SettingsPanel } from './SettingsPanel';
 import { WeekTab } from './WeekTab';
 import { ArchiveTab } from './ArchiveTab';
 import { TrendsTab, type DailyWeightPoint, type TrendPoint } from './TrendsTab';
@@ -99,13 +98,12 @@ function TrackerAppInner({
   const [goal, setGoal] = useState<Goal>(DEFAULT_GOAL);
   const [theme, setTheme] = useState<ThemeMode>(DEFAULT_THEME);
   const [lastBackupAt, setLastBackupAt] = useState<string | undefined>(undefined);
-  const [screen, setScreen] = useState<Screen>('week');
+  const [screen, setScreen] = useState<Tab>('week');
   const [openPeriods, setOpenPeriods] = useState<Set<string>>(new Set());
   const [compareIds, setCompareIds] = useState<[string, string] | null>(null);
   const [toast, setToast] = useState({ msg: '', visible: false });
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const hasLoaded = useRef(false);
   // If the first read fails we must not save: an empty snapshot would wipe stored data.
   const loadFailed = useRef(false);
@@ -167,15 +165,7 @@ function TrackerAppInner({
     return () => media.removeEventListener('change', onChange);
   }, [theme]);
 
-  // Close dropdowns on outside click.
-  useEffect(() => {
-    function onClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
-      if (menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false);
-    }
-    document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
-  }, []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   function showToast(msg: string) {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -307,7 +297,6 @@ function TrackerAppInner({
   function resetWeek() {
     if (!window.confirm(t('confirm.resetWeek'))) return;
     setWeek(currentWeekRows(weekStartDay));
-    setMenuOpen(false);
     showToast(t('toast.weekReset'));
   }
 
@@ -353,7 +342,6 @@ function TrackerAppInner({
       history,
     });
     setLastBackupAt(exportedAt);
-    setMenuOpen(false);
     showToast(t('toast.backupExported'));
   }
 
@@ -448,44 +436,22 @@ function TrackerAppInner({
               {t('action.archiveWeek')}
             </Btn>
 
-            <div className="relative" ref={menuRef}>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                title={account?.email ?? t('nav.account')}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold uppercase text-zinc-800 dark:text-zinc-200 transition-colors hover:bg-zinc-200 dark:hover:bg-zinc-700"
-              >
-                {account?.email?.[0] ?? '?'}
-              </button>
-
-              {menuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 shadow-2xl">
-                  {account && (
-                    <p className="truncate border-b border-zinc-200 dark:border-zinc-800 px-2 pb-2 text-xs text-zinc-500" title={account.email}>
-                      {account.email}
-                    </p>
-                  )}
-
-                  <div className="space-y-0.5 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScreen('settings');
-                        setMenuOpen(false);
-                      }}
-                      className={menuItemClass}
-                    >
-                      {t('nav.settings')}
-                    </button>
-                    {account && (
-                      <button type="button" onClick={account.onSignOut} className={menuItemClass}>
-                        {t('nav.signOut')}
-                      </button>
-                    )}
-                  </div>
-                </div>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title={account?.email ?? t('nav.account')}
+              aria-label={t('nav.account')}
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-sm font-semibold uppercase text-white shadow-sm ring-2 ring-transparent transition hover:ring-blue-500/30 focus:outline-none focus-visible:ring-blue-500/50"
+            >
+              {account?.email?.[0] ?? (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+                </svg>
               )}
-            </div>
+            </button>
           </div>
         </div>
       </header>
@@ -522,28 +488,6 @@ function TrackerAppInner({
           />
         )}
 
-        {screen === 'settings' && (
-          <SettingsTab
-            email={account?.email}
-            weekStartDay={weekStartDay}
-            theme={theme}
-            language={language}
-            archiveViewMode={archiveViewMode}
-            historyLength={history.length}
-            backupAgeDays={backupAgeDays}
-            onWeekStartChange={handleWeekStartChange}
-            onArchiveViewModeChange={changeViewMode}
-            onThemeChange={setTheme}
-            onLanguageChange={onLanguageChange}
-            onSignOut={account?.onSignOut}
-            onExport={exportBackup}
-            onExportArchive={exportArchiveOnly}
-            onImport={importBackup}
-            onResetWeek={resetWeek}
-            onClearArchive={clearArchive}
-          />
-        )}
-
         {screen === 'trends' && (
           <>
             <GoalCard goal={goal} progress={goalStats} onChange={setGoal} />
@@ -560,6 +504,28 @@ function TrackerAppInner({
           </>
         )}
       </main>
+
+      <SettingsPanel
+        open={settingsOpen}
+        onClose={closeSettings}
+        email={account?.email}
+        weekStartDay={weekStartDay}
+        theme={theme}
+        language={language}
+        archiveViewMode={archiveViewMode}
+        historyLength={history.length}
+        backupAgeDays={backupAgeDays}
+        onWeekStartChange={handleWeekStartChange}
+        onArchiveViewModeChange={changeViewMode}
+        onThemeChange={setTheme}
+        onLanguageChange={onLanguageChange}
+        onSignOut={account?.onSignOut}
+        onExport={exportBackup}
+        onExportArchive={exportArchiveOnly}
+        onImport={importBackup}
+        onResetWeek={resetWeek}
+        onClearArchive={clearArchive}
+      />
 
       <Toast message={toast.msg} visible={toast.visible} />
     </div>

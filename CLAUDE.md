@@ -63,11 +63,11 @@ components/
   TrendsTab.tsx           → trend KPIs (incl. estimated TDEE, streak) + charts
   ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
   LoginForm.tsx           → email one-time-code sign-in
-  SettingsTab.tsx         → account, appearance, language, week start, data, danger zone
+  SettingsPanel.tsx       → slide-over opened from the avatar: account, preferences, data, sign out
 lib/
   types.ts               → all shared types
   storage.ts             → TrackerStore interface + localStore (the persistence boundary)
-  i18n.ts                → en/de/es dictionaries (English is the source of truth)
+  i18n.ts                → en/de/es/tr dictionaries (English is the source of truth)
   i18n-context.tsx       → I18nProvider + useT()
   theme.ts               → light/dark/system application
   offline-store.ts       → wraps a store with a local cache + retry, so the app works offline
@@ -128,7 +128,7 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
 ## UI conventions
 
 - **Every user-facing string goes through `useT()`** — never inline English in a component.
-  Add the key to `en` in `lib/i18n.ts` first; TypeScript then forces `de` and `es` to define it.
+  Add the key to `en` in `lib/i18n.ts` first; TypeScript then forces `de`, `es` and `tr` to define it.
 - **Colours always come in pairs**: a light value plus a `dark:` variant. Chart colours read CSS
   variables (`--chart-grid`, `--tooltip-bg`, …) defined in `globals.css`, so Recharts follows too.
 - Anything derived from "now", and any `window`/`localStorage` access, must happen after mount —
@@ -164,3 +164,6 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   (see `useEffect(() => setToday(todayISO()))` in `WeekTab`) — the server and the browser can sit
   in different timezones, which would otherwise be a hydration mismatch.
 - There are no tests yet. If you add logic to `lib/calc.ts`, it's pure and easy to unit-test.
+- The repo lives under `~/Desktop`, which is **iCloud-synced**. `tsc`, `npm install` and the dev
+  server's cache can stall for minutes waiting on file downloads (and webpack logs "Unknown system
+  error -35"). A slow command with near-zero CPU is this, not a hang in the code.

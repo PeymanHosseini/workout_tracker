@@ -54,6 +54,7 @@ weeks, and would work in an iOS app.
 | `components/ArchiveTab.tsx` | Past weeks/months, editing an archived day, comparing |
 | `components/TrendsTab.tsx` | Long-run stats and charts |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |
+| `components/SettingsPanel.tsx` | Slide-over from the avatar: account, theme, language, week start, data, sign out |
 | `components/ui.tsx` | Small shared pieces (buttons, cards, toast) |
 | `lib/calc.ts` | **All** the maths: averages, archiving, trends, TDEE, goal projection |
 | `lib/types.ts` | Shared type definitions |
