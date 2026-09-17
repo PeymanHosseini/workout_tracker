@@ -3,6 +3,7 @@ import type {
   ArchivedWeek,
   Goal,
   GoalProgress,
+  TdeeEstimate,
   ArchiveViewMode,
   DayPatch,
   DayRow,
@@ -466,6 +467,44 @@ function startOfDay(date: Date): Date {
   const d = new Date(date);
   d.setHours(12, 0, 0, 0);
   return d;
+}
+
+/**
+ * Maintenance calories implied by what you actually ate and what the scale actually did:
+ * TDEE = average intake + the energy the trend says you pulled from storage. More honest
+ * than a watch's burn number, which is an estimate of its own.
+ */
+export function estimateTdee(rows: DayRow[], windowDays = 28): TdeeEstimate {
+  const dated = rows.filter((r) => r.date);
+  const latest = dated.length ? dayNumber(dated[dated.length - 1].date) : null;
+  const window = latest === null ? [] : dated.filter((r) => latest - dayNumber(r.date) < windowDays);
+
+  const eats = window.map((r) => toNum(r.eat)).filter((v): v is number => v !== null);
+  const avgEat = average(eats);
+  const perWeek = weightSlopePerWeek(window, windowDays);
+
+  // Too few logged meals and the average isn't representative of the window.
+  const tdee =
+    avgEat === null || perWeek === null || eats.length < 10
+      ? null
+      : avgEat - (perWeek / 7) * KCAL_PER_KG;
+
+  return { tdee, days: eats.length, avgEat, kgPerWeek: perWeek };
+}
+
+/** Consecutive logged days ending today — today not being logged yet doesn't break it. */
+export function loggingStreak(rows: DayRow[], today: Date = new Date()): number {
+  const logged = new Set(rows.filter(rowHasValues).map((r) => r.date));
+  const cursor = new Date(today);
+  cursor.setHours(12, 0, 0, 0);
+  if (!logged.has(toISODate(cursor))) cursor.setDate(cursor.getDate() - 1);
+
+  let streak = 0;
+  while (logged.has(toISODate(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
 }
 
 export function buildWeightAxis(values: number[]) {

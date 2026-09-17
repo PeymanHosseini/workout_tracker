@@ -82,6 +82,15 @@ export type GoalProgress = {
   onTrack: boolean | null;
 };
 
+export type TdeeEstimate = {
+  /** Estimated maintenance calories, or null until there's enough data. */
+  tdee: number | null;
+  /** Days of intake the estimate is based on. */
+  days: number;
+  avgEat: number | null;
+  kgPerWeek: number | null;
+};
+
 export type StoredData = {
   goal?: Goal;
   weekStartDay?: WeekStartDay;

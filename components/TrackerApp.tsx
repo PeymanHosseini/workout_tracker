@@ -13,9 +13,11 @@ import {
   currentWeekRows,
   collectDailyRowsWithLive,
   defaultWeek,
+  estimateTdee,
   expectedFatLossKg,
   fmtDate,
   goalProgress,
+  loggingStreak,
   groupWeeksByMonth,
   mergeHistory,
   movingAverage,
@@ -180,6 +182,7 @@ export function TrackerApp() {
       return burn !== null && eat !== null ? burn - eat : null;
     });
     const total = totalDeficit(dailyRows);
+    const tdee = estimateTdee(dailyRows);
     const weights = displayPeriods.map((p) => p.weight).filter((v): v is number => v !== null);
 
     return {
@@ -191,6 +194,10 @@ export function TrackerApp() {
       totalDeficit: total,
       weightDelta: weights.length >= 2 ? weights[weights.length - 1] - weights[0] : null,
       expectedLossKg: expectedFatLossKg(total),
+      tdee: tdee.tdee,
+      tdeeDays: tdee.days,
+      tdeeDeficit: tdee.tdee !== null && tdee.avgEat !== null ? tdee.tdee - tdee.avgEat : null,
+      streak: loggingStreak(dailyRows),
     };
   }, [dailyRows, displayPeriods]);
 

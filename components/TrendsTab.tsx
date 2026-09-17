@@ -24,6 +24,11 @@ export type TrendStats = {
   totalDeficit: number;
   weightDelta: number | null;
   expectedLossKg: number;
+  /** Maintenance calories derived from intake + measured weight trend. */
+  tdee: number | null;
+  tdeeDays: number;
+  tdeeDeficit: number | null;
+  streak: number;
 };
 
 export type TrendPoint = {
@@ -95,7 +100,12 @@ export function TrendsTab({
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <KpiCard label={archiveViewMode === 'weekly' ? 'Weeks Tracked' : 'Months Tracked'} value={String(trendStats.periodsTracked)} />
-        <KpiCard label="Days Tracked" value={String(trendStats.daysTracked)} />
+        <KpiCard
+          label="Current Streak"
+          value={String(trendStats.streak)}
+          unit={trendStats.streak === 1 ? 'day' : 'days'}
+          hint={`${trendStats.daysTracked} days logged in total`}
+        />
         <KpiCard
           label="Avg Daily Deficit"
           value={fmt(trendStats.avgDailyDeficit)}
@@ -127,6 +137,26 @@ export function TrendsTab({
           value={reconciliation === null ? '—' : fmtSigned(reconciliation, 1)}
           unit="kg"
           hint={reconciliation === null ? 'Need 2+ weigh-ins' : 'Deficit-loss minus scale-loss'}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <KpiCard
+          label="Est. Maintenance (TDEE)"
+          value={fmt(trendStats.tdee)}
+          unit="kcal"
+          hint={
+            trendStats.tdee === null
+              ? 'Needs ~2 weeks of intake and weigh-ins'
+              : `From ${trendStats.tdeeDays} days of intake vs your measured weight trend`
+          }
+        />
+        <KpiCard
+          label="Real Daily Deficit"
+          value={fmt(trendStats.tdeeDeficit)}
+          unit="kcal"
+          color={defColor(trendStats.tdeeDeficit)}
+          hint="Maintenance minus what you actually ate"
         />
       </div>
 
