@@ -101,3 +101,75 @@ export const TOOLTIP_STYLE = {
   fontSize: '12px',
   color: 'var(--tooltip-text)',
 };
+
+// ── Workouts ──────────────────────────────────────────────────────────────
+
+/** Stored as-is in exercises.muscle_group; labels come from `muscle.<key>` in i18n. */
+export const MUSCLE_GROUPS = [
+  'chest',
+  'back',
+  'shoulders',
+  'biceps',
+  'triceps',
+  'forearms',
+  'abs',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'fullBody',
+  'cardio',
+  'other',
+] as const;
+export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
+
+/** Stored as-is in exercises.equipment; labels come from `equipment.<key>`. */
+export const EQUIPMENT = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band', 'other'] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+
+/** Mirrors routine_exercises.target_sets. */
+export const TARGET_SETS = { min: 1, max: 20, initial: 3 };
+
+/** Rest timer choices in seconds; null = no timer. Mirrors routine_exercises.rest_seconds (≤ 3600). */
+export const REST_OPTIONS: Array<number | null> = [null, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+
+/** Mirrors the 80-character check on exercise and routine names. */
+export const NAME_MAX = 80;
+export const NOTES_MAX = 2000;
+
+/**
+ * Offered in the exercise picker until the user has their own copy. Picking one creates it in
+ * their library — nothing is stored until then. Names stay in English, as in most gym apps.
+ */
+export const STARTER_EXERCISES: Array<{ name: string; muscleGroup: MuscleGroup; equipment: Equipment }> = [
+  { name: 'Bench Press (Barbell)', muscleGroup: 'chest', equipment: 'barbell' },
+  { name: 'Incline Bench Press (Dumbbell)', muscleGroup: 'chest', equipment: 'dumbbell' },
+  { name: 'Chest Fly (Cable)', muscleGroup: 'chest', equipment: 'cable' },
+  { name: 'Push Up', muscleGroup: 'chest', equipment: 'bodyweight' },
+  { name: 'Deadlift (Barbell)', muscleGroup: 'back', equipment: 'barbell' },
+  { name: 'Pull Up', muscleGroup: 'back', equipment: 'bodyweight' },
+  { name: 'Lat Pulldown (Cable)', muscleGroup: 'back', equipment: 'cable' },
+  { name: 'Bent Over Row (Barbell)', muscleGroup: 'back', equipment: 'barbell' },
+  { name: 'Seated Cable Row', muscleGroup: 'back', equipment: 'cable' },
+  { name: 'Overhead Press (Barbell)', muscleGroup: 'shoulders', equipment: 'barbell' },
+  { name: 'Shoulder Press (Dumbbell)', muscleGroup: 'shoulders', equipment: 'dumbbell' },
+  { name: 'Lateral Raise (Dumbbell)', muscleGroup: 'shoulders', equipment: 'dumbbell' },
+  { name: 'Face Pull (Cable)', muscleGroup: 'shoulders', equipment: 'cable' },
+  { name: 'Bicep Curl (Dumbbell)', muscleGroup: 'biceps', equipment: 'dumbbell' },
+  { name: 'Hammer Curl (Dumbbell)', muscleGroup: 'biceps', equipment: 'dumbbell' },
+  { name: 'Triceps Pushdown (Cable)', muscleGroup: 'triceps', equipment: 'cable' },
+  { name: 'Skullcrusher (Barbell)', muscleGroup: 'triceps', equipment: 'barbell' },
+  { name: 'Dips', muscleGroup: 'triceps', equipment: 'bodyweight' },
+  { name: 'Plank', muscleGroup: 'abs', equipment: 'bodyweight' },
+  { name: 'Hanging Leg Raise', muscleGroup: 'abs', equipment: 'bodyweight' },
+  { name: 'Cable Crunch', muscleGroup: 'abs', equipment: 'cable' },
+  { name: 'Squat (Barbell)', muscleGroup: 'quads', equipment: 'barbell' },
+  { name: 'Leg Press (Machine)', muscleGroup: 'quads', equipment: 'machine' },
+  { name: 'Leg Extension (Machine)', muscleGroup: 'quads', equipment: 'machine' },
+  { name: 'Bulgarian Split Squat', muscleGroup: 'quads', equipment: 'dumbbell' },
+  { name: 'Romanian Deadlift (Barbell)', muscleGroup: 'hamstrings', equipment: 'barbell' },
+  { name: 'Lying Leg Curl (Machine)', muscleGroup: 'hamstrings', equipment: 'machine' },
+  { name: 'Hip Thrust (Barbell)', muscleGroup: 'glutes', equipment: 'barbell' },
+  { name: 'Standing Calf Raise (Machine)', muscleGroup: 'calves', equipment: 'machine' },
+  { name: 'Treadmill', muscleGroup: 'cardio', equipment: 'machine' },
+];

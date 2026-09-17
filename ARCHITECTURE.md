@@ -54,6 +54,9 @@ weeks, and would work in an iOS app.
 | `components/NumberInput.tsx` | Every number box. A text input that only ever holds digits and one decimal point |
 | `components/Dropdown.tsx` | Select that opens under its button; rendered into `<body>` so the panel can't clip it |
 | `components/ProgressTab.tsx` | Progress tab: goal, 4 key numbers, weight chart, History (archived weeks by month) |
+| `components/WorkoutTab.tsx` | Workout tab: routines and the exercise library (only when signed in) |
+| `components/RoutineEditor.tsx` | Edit a routine as a draft: name, notes, exercises with sets and rest; saved in one go |
+| `components/ExercisePicker.tsx` | Search, pick several, or create exercises (starter suggestions included) |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |
 | `components/SettingsPanel.tsx` | Slide-over from the avatar: account, theme, language, week start, data, sign out |
 | `components/ui.tsx` | Small shared pieces (buttons, cards, toast) |
@@ -63,6 +66,9 @@ weeks, and would work in an iOS app.
 | `lib/storage.ts` | The `TrackerStore` interface + the browser-only store |
 | `lib/supabase-store.ts` | The Postgres-backed store (per-day writes) |
 | `lib/offline-store.ts` | Wraps a store with a local cache + retry |
+| `lib/workout-store.ts` | Exercises and routines in Postgres — one call per change, no offline cache yet |
+| `lib/workout-sync.ts` | Converts workout rows ⇄ app types |
+| `lib/use-workout-library.ts` | Loads the workout data the first time the tab opens, keeps it across tab switches |
 | `lib/sync.ts` | Converts app state ⇄ database rows, and works out what changed |
 | `supabase/migrations/` | The database schema (tables, rules, indexes) |
 

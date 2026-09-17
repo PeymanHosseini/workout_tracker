@@ -24,6 +24,8 @@ import {
 } from '../lib/calc';
 import type { SyncStatus } from '../lib/offline-store';
 import { localStore, type TrackerStore } from '../lib/storage';
+import { useWorkoutLibrary } from '../lib/use-workout-library';
+import type { WorkoutStore } from '../lib/workout-store';
 import { applyGlass, applyTheme, readGlass } from '../lib/theme';
 import { I18nProvider, useT } from '../lib/i18n-context';
 import type {
@@ -40,12 +42,14 @@ import type {
 import { AppSkeleton, BackupNotice, Toast } from './ui';
 import { SettingsPanel } from './SettingsPanel';
 import { WeekTab } from './WeekTab';
+import { WorkoutTab } from './WorkoutTab';
 import { ProgressTab } from './ProgressTab';
 
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400');
 
 export function TrackerApp(props: {
   store?: TrackerStore;
+  workoutStore?: WorkoutStore;
   account?: { email: string; onSignOut: () => void };
   syncStatus?: SyncStatus;
 } = {}) {
@@ -59,6 +63,7 @@ export function TrackerApp(props: {
 
 function TrackerAppInner({
   store = localStore,
+  workoutStore,
   account,
   syncStatus,
   language,
@@ -67,6 +72,8 @@ function TrackerAppInner({
   language: Language;
   onLanguageChange: (language: Language) => void;
   store?: TrackerStore;
+  /** Workouts need an account; without one the Workout tab is hidden. */
+  workoutStore?: WorkoutStore;
   /** Present when signed in; absent for the local-only build. */
   account?: { email: string; onSignOut: () => void };
   syncStatus?: SyncStatus;
@@ -80,6 +87,8 @@ function TrackerAppInner({
   const [theme, setTheme] = useState<ThemeMode>(DEFAULT_THEME);
   const [lastBackupAt, setLastBackupAt] = useState<string | undefined>(undefined);
   const [screen, setScreen] = useState<Tab>('week');
+  const workouts = useWorkoutLibrary(workoutStore, screen === 'workout');
+  const tabs: Tab[] = workoutStore ? ['week', 'workout', 'progress'] : ['week', 'progress'];
   // A week picked in History: the calendar opens there instead of on today.
   const [focusDate, setFocusDate] = useState<string | undefined>(undefined);
   const [toast, setToast] = useState({ msg: '', visible: false });
@@ -401,7 +410,7 @@ function TrackerAppInner({
                 style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
               />
             )}
-            {(['week', 'progress'] as Tab[]).map((tab) => (
+            {tabs.map((tab) => (
               <button
                 key={tab}
                 onClick={() => showScreen(tab)}
@@ -451,6 +460,8 @@ function TrackerAppInner({
             focusDate={focusDate}
           />
         )}
+
+        {screen === 'workout' && workoutStore && <WorkoutTab library={workouts} onToast={showToast} />}
 
         {screen === 'progress' && (
           <ProgressTab

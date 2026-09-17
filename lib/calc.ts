@@ -7,10 +7,13 @@ import {
   DEFAULT_LANGUAGE,
   DEFAULT_THEME,
   KCAL_PER_KG,
+  NAME_MAX,
+  STARTER_EXERCISES,
   type NumberRule,
 } from './constants';
 import type {
   ArchivedWeek,
+  Exercise,
   Goal,
   GoalProgress,
   TdeeEstimate,
@@ -732,4 +735,82 @@ export function rowHasData(row: DayRow): boolean {
       row.fat.trim() ||
       row.weight.trim(),
   );
+}
+
+// ── Workouts ──────────────────────────────────────────────────────────────
+
+/**
+ * How names are compared: trimmed, inner spaces collapsed, case- and accent-insensitive. Matches
+ * the database's unique index on lower(btrim(name)) closely enough to catch duplicates before
+ * the insert is refused.
+ */
+export function normalizeName(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/** A name as it should be stored: trimmed, single-spaced, within the length limit. */
+export function cleanName(name: string): string {
+  return name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+}
+
+/** Any exercise with this name, archived ones included (they still hold the name in the DB). */
+export function findExerciseByName(exercises: Exercise[], name: string): Exercise | undefined {
+  const wanted = normalizeName(name);
+  return wanted ? exercises.find((e) => normalizeName(e.name) === wanted) : undefined;
+}
+
+/** Every word of the query must appear somewhere in the name, in any order. */
+function matchesQuery(name: string, query: string): boolean {
+  const haystack = normalizeName(name);
+  return normalizeName(query)
+    .split(' ')
+    .every((word) => haystack.includes(word));
+}
+
+/** The user's visible exercises matching a search, alphabetically. */
+export function searchExercises(exercises: Exercise[], query: string): Exercise[] {
+  return exercises
+    .filter((e) => !e.archivedAt && matchesQuery(e.name, query))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Starter exercises matching a search that the user doesn't already have (in any state). */
+export function starterSuggestions(exercises: Exercise[], query: string) {
+  const owned = new Set(exercises.map((e) => normalizeName(e.name)));
+  return STARTER_EXERCISES.filter((s) => !owned.has(normalizeName(s.name)) && matchesQuery(s.name, query));
+}
+
+/** A copy of the list with one item moved; out-of-range moves return the list unchanged. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/** "90 s", "2 min", "2:30 min". Null (no timer) is left to the caller to label. */
+export function formatRest(seconds: number): { value: string; unit: 's' | 'min' } {
+  if (seconds < 60) return { value: String(seconds), unit: 's' };
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return { value: rest ? `${minutes}:${String(rest).padStart(2, '0')}` : String(minutes), unit: 'min' };
+}
+
+/**
+ * A v4 UUID for a new database row. `crypto.randomUUID` only exists in secure contexts, so a
+ * phone opening the dev server over the LAN (plain http) falls back to getRandomValues.
+ */
+export function newId(): string {
+  if (typeof crypto.randomUUID === 'function' && globalThis.isSecureContext !== false) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

@@ -62,6 +62,9 @@ components/
   Dropdown.tsx            → custom select that opens under its button (portalled to <body>)
   NumberInput.tsx         → the only number box: text input filtered by sanitizeNumber
   GoalCard.tsx            → target weight, progress bar, measured rate, projected date
+  WorkoutTab.tsx          → routines list + exercise library (only with a workoutStore, i.e. signed in)
+  RoutineEditor.tsx       → routine draft (name, notes, exercises, sets, rest); Save writes it atomically
+  ExercisePicker.tsx      → multi-select / create exercises; portalled to <body>
   ProgressTab.tsx         → goal, 4 key numbers (last 4 weeks), weight chart, History list of
                             archived weeks by month (a week opens in the calendar via focusDate)
   ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
@@ -76,6 +79,9 @@ lib/
   offline-store.ts       → wraps a store with a local cache + retry, so the app works offline
   sync.ts                → pure snapshot ⇄ database-row mapping
   supabase-store.ts      → TrackerStore backed by Postgres (per-user rows)
+  workout-store.ts       → WorkoutStore: exercises + routines, one call per change (no offline yet)
+  workout-sync.ts        → pure workout row ⇄ type mapping
+  use-workout-library.ts → loads workout data when the tab first opens; confirmed (not optimistic) writes
   supabase/              → browser + server clients
   constants.ts           → STORAGE_KEY, day/field/color constants, KCAL_PER_KG
   calc.ts                → ALL pure logic (summaries, archiving, migration, chart data)
@@ -120,6 +126,9 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   use composite `(id, user_id)` foreign keys, because RLS doesn't check the row a foreign key
   points at. At most one unfinished workout per user; exercises are archived, not deleted, once
   used; a workout keeps its own `name` when its routine is renamed or deleted.
+  `removeExercise` tries a delete and falls back to hiding on a foreign-key error (the 409 in the
+  console is expected). Routines are saved through the `save_routine` function, which replaces the
+  routine's exercise list in one transaction (so `routine_exercises` ids change on every save).
 - Local migrations aren't tracked in `supabase_migrations` (they were applied by hand), so
   `supabase migration up` re-runs `init` and fails. Apply a new file with
   `docker exec -i supabase_db_cut-tracker psql -U postgres -v ON_ERROR_STOP=1 -1 < <file>`.

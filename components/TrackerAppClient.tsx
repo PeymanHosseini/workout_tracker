@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createOfflineStore, memoryKeyValueStore } from '../lib/offline-store';
 import type { SyncStatus } from '../lib/offline-store';
 import { createSupabaseStore } from '../lib/supabase-store';
+import { createSupabaseWorkoutStore } from '../lib/workout-store';
 import { createClient } from '../lib/supabase/client';
 import { TrackerApp } from './TrackerApp';
 
@@ -25,6 +26,8 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
     [supabase, userId],
   );
 
+  const workoutStore = useMemo(() => createSupabaseWorkoutStore(supabase, userId), [supabase, userId]);
+
   useEffect(() => () => store.dispose(), [store]);
 
   async function signOut() {
@@ -39,5 +42,5 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
     router.refresh();
   }
 
-  return <TrackerApp store={store} account={{ email, onSignOut: signOut }} syncStatus={syncStatus} />;
+  return <TrackerApp store={store} workoutStore={workoutStore} account={{ email, onSignOut: signOut }} syncStatus={syncStatus} />;
 }

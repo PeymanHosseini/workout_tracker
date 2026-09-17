@@ -103,7 +103,7 @@ export type StoredData = {
   history?: ArchivedWeek[];
 };
 
-export type Tab = 'week' | 'progress';
+export type Tab = 'week' | 'workout' | 'progress';
 
 export type WeekSummary = {
   burn: number | null;
