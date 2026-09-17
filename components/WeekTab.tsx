@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHART_COLORS, FIELD_RULES, NUMERIC_FIELDS, type NumberRule } from '../lib/constants';
 import { NumberInput } from './NumberInput';
-import { fmt, fmtDate, rowHasValues, todayISO, toNum, weekMonthLabel, weekSummary } from '../lib/calc';
+import { fmt, fmtDate, rowHasValues, todayISO, toNum, weekMonthLabel, weekSummary, withinRule } from '../lib/calc';
 import type { CalendarDay, DayPatch, DayRow } from '../lib/types';
 import { useT } from '../lib/i18n-context';
 import { LOCALES, type Translate } from '../lib/i18n';
@@ -9,8 +9,11 @@ import { LOCALES, type Translate } from '../lib/i18n';
 const inputClass =
   'w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/30';
 
-const fieldClass =
-  'field peer w-full rounded-xl border px-3 pb-2 pt-6 text-lg font-semibold tabular-nums text-zinc-900 transition focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10 dark:text-zinc-100';
+/** The box is the label; the input inside it is borderless, so a long label can wrap above it. */
+const fieldBoxClass =
+  'field flex h-full cursor-text flex-col justify-between rounded-xl border px-3 pb-2 pt-2 transition focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 dark:focus-within:bg-zinc-950';
+const fieldInputClass =
+  'mt-1 w-full bg-transparent p-0 text-lg font-semibold tabular-nums text-zinc-900 outline-none dark:text-zinc-100';
 
 const card = 'surface';
 
@@ -60,7 +63,11 @@ function deficitOf(row: DayRow): number | null {
   return burn !== null && eat !== null ? burn - eat : null;
 }
 
-/** Label sits inside the box, above the number — reads well at a glance on a phone. */
+/**
+ * Label sits inside the box, above the number — reads well at a glance on a phone. It wraps
+ * (hyphenated in the UI language) rather than overflowing: "Kohlenhydrate g" or
+ * "Carbohidratos g" don't fit a third of a phone's width on one line.
+ */
 function Field({
   label,
   color,
@@ -74,13 +81,19 @@ function Field({
   rule: NumberRule;
   onChange: (value: string) => void;
 }) {
+  const { language } = useT();
+  const invalid = !withinRule(value, rule);
   return (
-    <label className="relative block">
-      <NumberInput rule={rule} value={value} onValueChange={onChange} placeholder="—" className={fieldClass} />
-      <span className="pointer-events-none absolute left-3 top-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
-        <Dot color={color} />
-        {label}
+    <label className={`${fieldBoxClass} ${invalid ? '!border-rose-400 !ring-rose-400/20 dark:!border-rose-500/70' : ''}`}>
+      <span className="flex items-start gap-1.5 text-[11px] font-medium uppercase leading-tight tracking-wide text-zinc-500">
+        <span className="mt-[0.3rem] flex">
+          <Dot color={color} />
+        </span>
+        <span lang={language} className="min-w-0 break-words [hyphens:auto]">
+          {label}
+        </span>
       </span>
+      <NumberInput rule={rule} value={value} onValueChange={onChange} placeholder="—" className={fieldInputClass} />
     </label>
   );
 }
@@ -296,7 +309,9 @@ export function WeekTab({
               title={t('action.archiveWeekHint')}
               className="shrink-0 rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-zinc-700 active:scale-[0.97] dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
-              {t('action.archiveWeek')}
+              {/* Short on phones, so the month and year keep their room. */}
+              <span className="sm:hidden">{t('action.archiveWeekShort')}</span>
+              <span className="hidden sm:inline">{t('action.archiveWeek')}</span>
             </button>
           ) : (
             <button
