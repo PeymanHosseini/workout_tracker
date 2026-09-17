@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ALL_DAYS, DEFAULT_GOAL, DEFAULT_WEEK_START, STORAGE_KEY } from '../lib/constants';
+import { ALL_DAYS, DEFAULT_GOAL, DEFAULT_WEEK_START } from '../lib/constants';
 import {
   addDays,
   average,
@@ -35,6 +35,7 @@ import {
   updateArchivedDay,
   weekSummary,
 } from '../lib/calc';
+import { localStore, type TrackerStore } from '../lib/storage';
 import type { ArchivedWeek, ArchiveViewMode, DayPatch, DayRow, Goal, Tab, WeekStartDay } from '../lib/types';
 import { BackupNotice, Btn, Toast } from './ui';
 import { GoalCard } from './GoalCard';
@@ -47,7 +48,7 @@ const menuItemClass =
 
 const defColor = (v: number | null) => (v === null ? '' : v >= 0 ? 'text-emerald-400' : 'text-red-400');
 
-export function TrackerApp() {
+export function TrackerApp({ store = localStore }: { store?: TrackerStore } = {}) {
   const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(DEFAULT_WEEK_START);
   const [archiveViewMode, setArchiveViewMode] = useState<ArchiveViewMode>('weekly');
   const [week, setWeek] = useState<DayRow[]>(() => currentWeekRows(DEFAULT_WEEK_START));
@@ -65,47 +66,47 @@ export function TrackerApp() {
   const toastTimer = useRef<number | null>(null);
   const saveTimer = useRef<number | null>(null);
 
-  // Load once on mount.
+  // Load once on mount. Async so a server-backed store can drop in unchanged.
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? parseStoredData(JSON.parse(raw)) : null;
-      if (parsed) {
+    let cancelled = false;
+
+    store
+      .load()
+      .then((parsed) => {
+        if (cancelled || !parsed) return;
         const savedStartDay = parsed.weekStartDay ?? DEFAULT_WEEK_START;
         setWeekStartDay(savedStartDay);
         setArchiveViewMode(parsed.archiveViewMode ?? 'weekly');
         setGoal(parsed.goal ?? DEFAULT_GOAL);
         setLastBackupAt(parsed.lastBackupAt);
-        setWeek(
-          parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay),
-        );
+        setWeek(parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay));
         setHistory(sortHistoryByDate(parsed.history ?? []));
-      }
-    } catch {
-      // ignore corrupt storage — start fresh
-    } finally {
-      hasLoaded.current = true;
-    }
-  }, []);
+      })
+      .catch(() => {
+        // Unreadable store — start fresh rather than block the app.
+      })
+      .finally(() => {
+        hasLoaded.current = true;
+      });
 
-  // Persist (debounced, guarded, and never throws on quota / private mode).
+    return () => {
+      cancelled = true;
+    };
+  }, [store]);
+
+  // Persist (debounced, and never throws on quota / private mode / a failed request).
   useEffect(() => {
     if (!hasLoaded.current) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({ goal, lastBackupAt, weekStartDay, archiveViewMode, week, history }),
-        );
-      } catch {
-        showToast('Could not save — storage may be full.');
-      }
+      store
+        .save({ goal, lastBackupAt, weekStartDay, archiveViewMode, week, history })
+        .catch(() => showToast('Could not save — storage may be full.'));
     }, 400);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
-  }, [goal, lastBackupAt, weekStartDay, archiveViewMode, week, history]);
+  }, [store, goal, lastBackupAt, weekStartDay, archiveViewMode, week, history]);
 
   // Close dropdowns on outside click.
   useEffect(() => {
