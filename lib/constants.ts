@@ -1,4 +1,4 @@
-import type { DayRow, Goal, Language, ThemeMode, WeekStartDay } from './types';
+import type { DayRow, Goal, Language, SetKind, ThemeMode, WeekStartDay } from './types';
 
 export const STORAGE_KEY = 'cut-tracker-v5';
 
@@ -61,6 +61,14 @@ export const GOAL_RULES: Record<'targetWeight' | 'weeklyRate', NumberRule> = {
   targetWeight: { min: 20, max: 400, decimals: 2 },
   weeklyRate: { min: 0, max: 5, decimals: 2 },
 };
+
+/** Set inputs: workout_sets.weight_kg is numeric(6,2), reps a smallint. */
+export const SET_RULES: Record<'weightKg' | 'reps', NumberRule> = {
+  weightKg: { min: 0, max: 1000, decimals: 2 },
+  reps: { min: 0, max: 1000, decimals: 0 },
+};
+
+export const SET_KINDS: SetKind[] = ['normal', 'warmup', 'drop', 'failure'];
 
 export const NUMERIC_FIELDS: Array<keyof Pick<DayRow, 'burn' | 'eat' | 'protein' | 'carb' | 'fat'>> = [
   'burn',

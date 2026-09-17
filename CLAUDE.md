@@ -115,6 +115,14 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
 - Schema (`supabase/migrations/`): `entries` is one row per user per day (a NULL column = not
   tracked, never 0), `archived_weeks` holds week boundaries only, `profiles` holds goal + settings.
   Averages are **always recomputed** by `lib/calc.ts` — never read back from storage.
+- Workouts: `exercises`, `routines` → `routine_exercises` (the plan) and `workouts` →
+  `workout_exercises` → `workout_sets` (one row per set; blank weight/reps = NULL). Child tables
+  use composite `(id, user_id)` foreign keys, because RLS doesn't check the row a foreign key
+  points at. At most one unfinished workout per user; exercises are archived, not deleted, once
+  used; a workout keeps its own `name` when its routine is renamed or deleted.
+- Local migrations aren't tracked in `supabase_migrations` (they were applied by hand), so
+  `supabase migration up` re-runs `init` and fails. Apply a new file with
+  `docker exec -i supabase_db_cut-tracker psql -U postgres -v ON_ERROR_STOP=1 -1 < <file>`.
 - The `service_role` key must never appear in client code or the repo.
 - **Offline**: `createOfflineStore` writes every save to a per-user `localStorage` cache first,
   then to Postgres; a failed write is retried on the browser's `online` event, and queued edits

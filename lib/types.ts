@@ -114,3 +114,62 @@ export type WeekSummary = {
   fat: number | null;
   weight: number | null;
 };
+
+// ── Workouts ──────────────────────────────────────────────────────────────
+// Mirror supabase/migrations/20260917140000_workouts.sql. Numbers are raw input strings, like
+// DayRow: blank = not logged, never 0.
+
+export type SetKind = 'normal' | 'warmup' | 'drop' | 'failure';
+
+export type Exercise = {
+  id: string;
+  name: string;
+  muscleGroup: string | null;
+  equipment: string | null;
+  /** Set when hidden from pickers; past workouts still reference it. */
+  archivedAt: string | null;
+};
+
+export type RoutineExercise = {
+  id: string;
+  exerciseId: string;
+  targetSets: number;
+  restSeconds: number | null;
+  notes: string;
+};
+
+export type Routine = {
+  id: string;
+  name: string;
+  notes: string;
+  /** In display order. */
+  exercises: RoutineExercise[];
+};
+
+export type WorkoutSet = {
+  id: string;
+  kind: SetKind;
+  weightKg: string;
+  reps: string;
+  completed: boolean;
+};
+
+export type WorkoutExercise = {
+  id: string;
+  exerciseId: string;
+  notes: string;
+  sets: WorkoutSet[];
+};
+
+export type Workout = {
+  id: string;
+  /** The routine it was started from; null once that routine is deleted. */
+  routineId: string | null;
+  /** Copied from the routine at start, so later renames don't rewrite history. */
+  name: string;
+  startedAt: string;
+  /** null while the workout is in progress. */
+  finishedAt: string | null;
+  notes: string;
+  exercises: WorkoutExercise[];
+};
