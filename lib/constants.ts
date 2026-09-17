@@ -131,6 +131,12 @@ export type Equipment = (typeof EQUIPMENT)[number];
 export const TARGET_SETS = { min: 1, max: 20, initial: 3 };
 
 /** Rest timer choices in seconds; null = no timer. Mirrors routine_exercises.rest_seconds (≤ 3600). */
+/** Rest given to an exercise newly added to a routine or workout. */
+export const DEFAULT_REST_SECONDS = 90;
+
+/** How much one tap on −/+ changes a running rest timer. */
+export const REST_STEP_SECONDS = 15;
+
 export const REST_OPTIONS: Array<number | null> = [null, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
 /** Mirrors the 80-character check on exercise and routine names. */

@@ -7,13 +7,25 @@ import {
   DEFAULT_LANGUAGE,
   DEFAULT_THEME,
   KCAL_PER_KG,
+  DEFAULT_REST_SECONDS,
   NAME_MAX,
+  NOTES_MAX,
+  REST_OPTIONS,
+  SET_KINDS,
+  SET_RULES,
   STARTER_EXERCISES,
   type NumberRule,
 } from './constants';
 import type {
   ArchivedWeek,
   Exercise,
+  PreviousSet,
+  Routine,
+  SetKind,
+  Workout,
+  WorkoutExercise,
+  WorkoutSession,
+  WorkoutSet,
   Goal,
   GoalProgress,
   TdeeEstimate,
@@ -813,4 +825,194 @@ export function newId(): string {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// ── Logging a workout ─────────────────────────────────────────────────────
+
+export function emptySet(id: string = newId()): WorkoutSet {
+  return { id, kind: 'normal', weightKg: '', reps: '', completed: false };
+}
+
+export function workoutExercise(exerciseId: string, restSeconds: number | null, setCount: number): WorkoutExercise {
+  return {
+    id: newId(),
+    exerciseId,
+    notes: '',
+    restSeconds,
+    sets: Array.from({ length: Math.max(1, setCount) }, () => emptySet()),
+  };
+}
+
+/** A fresh workout: the routine's exercises with blank sets — nothing is filled in for the user. */
+export function startWorkout(routine: Routine | null, name: string, now: Date): Workout {
+  return {
+    id: newId(),
+    routineId: routine?.id ?? null,
+    name: cleanName(routine?.name ?? name) || name,
+    startedAt: now.toISOString(),
+    finishedAt: null,
+    notes: '',
+    exercises: (routine?.exercises ?? []).map((e) => workoutExercise(e.exerciseId, e.restSeconds, e.targetSets)),
+  };
+}
+
+/**
+ * Ticking a set. A blank field takes the value shown as "Previous" — the user saw it and
+ * confirmed it by ticking; a field they typed into is never changed. Unticking changes nothing.
+ */
+export function toggleSetDone(set: WorkoutSet, previous: PreviousSet | undefined): WorkoutSet {
+  if (set.completed) return { ...set, completed: false };
+  const fill = (value: string, prev: number | null | undefined) =>
+    value.trim() === '' && prev !== null && prev !== undefined ? String(prev) : value;
+  return {
+    ...set,
+    weightKg: fill(set.weightKg, previous?.weightKg),
+    reps: fill(set.reps, previous?.reps),
+    completed: true,
+  };
+}
+
+export function completedSets(workout: Workout): WorkoutSet[] {
+  return workout.exercises.flatMap((e) => e.sets.filter((s) => s.completed));
+}
+
+/** kg × reps over completed sets that have both; a bodyweight set adds nothing rather than 0 × reps. */
+export function workoutVolume(workout: Workout): number {
+  return completedSets(workout).reduce((total, s) => {
+    const kg = toNum(s.weightKg);
+    const reps = toNum(s.reps);
+    return kg !== null && reps !== null ? total + kg * reps : total;
+  }, 0);
+}
+
+/** "12:04" under an hour, "1:05:09" after. */
+export function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/** Whole seconds left on a rest timer (rounded up, so it reads 0 only once it's over). */
+export function restRemaining(endsAt: number, now: number): number {
+  return Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+
+const numOrNull = (value: unknown): number | null => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/** `last_performance` rows → previous sets per exercise, in set order. */
+export function groupPreviousSets(
+  rows: Array<{ exercise_id: string; set_position: number; weight_kg: unknown; reps: unknown }>,
+): Record<string, PreviousSet[]> {
+  const out: Record<string, PreviousSet[]> = {};
+  [...rows]
+    .sort((a, b) => a.set_position - b.set_position)
+    .forEach((row) => {
+      (out[row.exercise_id] ??= []).push({ weightKg: numOrNull(row.weight_kg), reps: numOrNull(row.reps) });
+    });
+  return out;
+}
+
+/** "80 × 8", "× 12" (bodyweight), or "" when nothing was logged. */
+export function formatPrevious(prev: PreviousSet | undefined): string {
+  if (!prev || (prev.weightKg === null && prev.reps === null)) return '';
+  const kg = prev.weightKg === null ? '' : `${prev.weightKg}`;
+  const reps = prev.reps === null ? '' : `${prev.reps}`;
+  return kg && reps ? `${kg} × ${reps}` : kg ? `${kg} kg` : `× ${reps}`;
+}
+
+/**
+ * What gets saved on Finish: only ticked sets, only exercises that have one, numbers checked
+ * against SET_RULES (an out-of-range value is dropped to blank, as the database would refuse
+ * it). Null when nothing was completed.
+ */
+export function workoutToSave(workout: Workout, finishedAt: Date) {
+  const clean = (value: string, rule: NumberRule) => {
+    const n = toNum(value);
+    return n !== null && withinRule(value, rule) ? n : null;
+  };
+  const exercises = workout.exercises
+    .map((e) => ({
+      exercise_id: e.exerciseId,
+      notes: e.notes.slice(0, NOTES_MAX),
+      sets: e.sets
+        .filter((s) => s.completed)
+        .map((s) => ({
+          kind: s.kind,
+          weight_kg: clean(s.weightKg, SET_RULES.weightKg),
+          reps: clean(s.reps, SET_RULES.reps),
+          completed: true,
+        })),
+    }))
+    .filter((e) => e.sets.length > 0);
+  if (!exercises.length) return null;
+
+  const started = new Date(workout.startedAt);
+  // A device clock that jumped backwards must not produce finished < started (the DB refuses it).
+  const finished = finishedAt < started ? started : finishedAt;
+  return {
+    id: workout.id,
+    routine_id: workout.routineId,
+    name: cleanName(workout.name) || 'Workout',
+    started_at: started.toISOString(),
+    finished_at: finished.toISOString(),
+    notes: workout.notes.slice(0, NOTES_MAX),
+    exercises,
+  };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+const str = (v: unknown, max = NOTES_MAX) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+/**
+ * Validate a session read back from localStorage. Anything malformed is dropped (a broken
+ * session returns null) and numbers go through the same cleaning as imported tracker data.
+ */
+export function parseWorkoutSession(raw: unknown): WorkoutSession | null {
+  if (!isObject(raw) || !isObject(raw.workout)) return null;
+  const w = raw.workout;
+  if (!isUuid(w.id) || typeof w.startedAt !== 'string' || Number.isNaN(Date.parse(w.startedAt))) return null;
+  if (!Array.isArray(w.exercises)) return null;
+
+  const exercises: WorkoutExercise[] = w.exercises.filter(isObject).flatMap((e) => {
+    if (!isUuid(e.exerciseId) || !Array.isArray(e.sets)) return [];
+    const rest = numOrNull(e.restSeconds);
+    const sets: WorkoutSet[] = e.sets.filter(isObject).map((s) => ({
+      id: typeof s.id === 'string' ? s.id : newId(),
+      kind: SET_KINDS.includes(s.kind as SetKind) ? (s.kind as SetKind) : 'normal',
+      weightKg: cleanStoredNumber(s.weightKg, SET_RULES.weightKg),
+      reps: cleanStoredNumber(s.reps, SET_RULES.reps),
+      completed: s.completed === true,
+    }));
+    return [
+      {
+        id: typeof e.id === 'string' ? e.id : newId(),
+        exerciseId: e.exerciseId,
+        notes: str(e.notes),
+        restSeconds: REST_OPTIONS.includes(rest) ? rest : DEFAULT_REST_SECONDS,
+        sets,
+      },
+    ];
+  });
+
+  const finishedAt = typeof w.finishedAt === 'string' && !Number.isNaN(Date.parse(w.finishedAt)) ? w.finishedAt : null;
+  const restEndsAt = numOrNull(raw.restEndsAt);
+  return {
+    workout: {
+      id: w.id,
+      routineId: isUuid(w.routineId) ? w.routineId : null,
+      name: str(w.name, NAME_MAX),
+      startedAt: w.startedAt,
+      finishedAt,
+      notes: str(w.notes),
+      exercises,
+    },
+    restEndsAt,
+    restTotal: numOrNull(raw.restTotal) ?? 0,
+  };
 }

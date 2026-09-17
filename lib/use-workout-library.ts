@@ -14,7 +14,7 @@ type Status = 'idle' | 'loading' | 'ready' | 'error';
  * Writes are confirmed before the screen changes: the store rejects on failure and the state is
  * left as it was, so nothing on screen claims to be saved when it isn't.
  */
-export function useWorkoutLibrary(store: WorkoutStore | undefined, active: boolean) {
+export function useWorkoutLibrary(store: WorkoutStore | undefined, active: boolean, cacheKey?: string) {
   const [status, setStatus] = useState<Status>('idle');
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [routines, setRoutines] = useState<Routine[]>([]);
@@ -29,12 +29,26 @@ export function useWorkoutLibrary(store: WorkoutStore | undefined, active: boole
       setExercises(data.exercises);
       setRoutines(data.routines);
       setStatus('ready');
+      writeCache(cacheKey, data);
     } catch {
-      setStatus('error');
+      // Offline (a gym basement): the last copy is enough to log a workout by name.
+      const cached = readCache(cacheKey);
+      if (cached) {
+        setExercises(cached.exercises);
+        setRoutines(cached.routines);
+        setStatus('ready');
+      } else {
+        setStatus('error');
+      }
     } finally {
       loading.current = false;
     }
-  }, [store]);
+  }, [store, cacheKey]);
+
+  // Keep the cached copy in step with edits made this session.
+  useEffect(() => {
+    if (status === 'ready') writeCache(cacheKey, { exercises, routines });
+  }, [status, exercises, routines, cacheKey]);
 
   useEffect(() => {
     if (active && status === 'idle') void reload();
@@ -111,3 +125,36 @@ export function useWorkoutLibrary(store: WorkoutStore | undefined, active: boole
 }
 
 export type WorkoutLibrary = ReturnType<typeof useWorkoutLibrary>;
+
+type LibraryData = { exercises: Exercise[]; routines: Routine[] };
+
+function writeCache(key: string | undefined, data: LibraryData) {
+  if (!key) return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // Storage full or blocked: the cache is only a fallback.
+  }
+}
+
+/** The cached copy, shape-checked (it's inbound data like any other). */
+function readCache(key: string | undefined): LibraryData | null {
+  if (!key) return null;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(key) ?? 'null') as unknown;
+    if (!raw || typeof raw !== 'object') return null;
+    const { exercises, routines } = raw as Record<string, unknown>;
+    if (!Array.isArray(exercises) || !Array.isArray(routines)) return null;
+    const isExercise = (e: unknown): e is Exercise =>
+      !!e && typeof e === 'object' && typeof (e as Exercise).id === 'string' && typeof (e as Exercise).name === 'string';
+    const isRoutine = (r: unknown): r is Routine =>
+      !!r &&
+      typeof r === 'object' &&
+      typeof (r as Routine).id === 'string' &&
+      typeof (r as Routine).name === 'string' &&
+      Array.isArray((r as Routine).exercises);
+    return { exercises: exercises.filter(isExercise), routines: routines.filter(isRoutine) };
+  } catch {
+    return null;
+  }
+}

@@ -26,14 +26,17 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
     [supabase, userId],
   );
 
+  const workoutCacheKey = `cut-tracker-workout:${userId}`;
   const workoutStore = useMemo(() => createSupabaseWorkoutStore(supabase, userId), [supabase, userId]);
 
   useEffect(() => () => store.dispose(), [store]);
 
   async function signOut() {
-    // Clear the cached copy so the next person on this device can't read it.
+    // Clear the cached copies so the next person on this device can't read them.
     try {
       window.localStorage.removeItem(`cut-tracker-cache:${userId}`);
+      window.localStorage.removeItem(`${workoutCacheKey}:library`);
+      window.localStorage.removeItem(`${workoutCacheKey}:session`);
     } catch {
       // Blocked storage — signing out still proceeds.
     }
@@ -42,5 +45,9 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
     router.refresh();
   }
 
-  return <TrackerApp store={store} workoutStore={workoutStore} account={{ email, onSignOut: signOut }} syncStatus={syncStatus} />;
+  return <TrackerApp
+      store={store}
+      workoutStore={workoutStore}
+      workoutCacheKey={workoutCacheKey}
+      account={{ email, onSignOut: signOut }} syncStatus={syncStatus} />;
 }

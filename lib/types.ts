@@ -158,6 +158,8 @@ export type WorkoutExercise = {
   id: string;
   exerciseId: string;
   notes: string;
+  /** Rest timer after each set, in seconds (null = no timer). Device-only; not stored. */
+  restSeconds: number | null;
   sets: WorkoutSet[];
 };
 
@@ -172,4 +174,19 @@ export type Workout = {
   finishedAt: string | null;
   notes: string;
   exercises: WorkoutExercise[];
+};
+
+/** A set as last performed, shown as "Previous" and offered when a blank set is ticked. */
+export type PreviousSet = { weightKg: number | null; reps: number | null };
+
+/**
+ * The workout being logged, kept on the device until it's saved. `finishedAt` set means Finish
+ * was pressed and the upload is still pending.
+ */
+export type WorkoutSession = {
+  workout: Workout;
+  /** Epoch ms when the running rest timer ends; null when no timer runs. */
+  restEndsAt: number | null;
+  /** Length of the running rest timer, for its progress bar. */
+  restTotal: number;
 };

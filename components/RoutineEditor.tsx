@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { cleanName, formatRest, moveItem, newId } from '../lib/calc';
-import { NAME_MAX, NOTES_MAX, REST_OPTIONS, TARGET_SETS } from '../lib/constants';
+import { cleanName, moveItem, newId } from '../lib/calc';
+import { DEFAULT_REST_SECONDS, NAME_MAX, NOTES_MAX, TARGET_SETS } from '../lib/constants';
 import { useT } from '../lib/i18n-context';
 import type { Exercise, Routine, RoutineExercise } from '../lib/types';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import { Dropdown } from './Dropdown';
 import { ExercisePicker } from './ExercisePicker';
-import { exerciseMeta } from './exercise-labels';
+import { exerciseMeta, optionToRest, restOptions, restToOption } from './exercise-labels';
 import { Btn } from './ui';
 
 /**
@@ -52,7 +52,7 @@ export function RoutineEditor({
           id: newId(),
           exerciseId,
           targetSets: TARGET_SETS.initial,
-          restSeconds: null,
+          restSeconds: DEFAULT_REST_SECONDS,
           notes: '',
         })),
       ],
@@ -83,11 +83,6 @@ export function RoutineEditor({
     }
   }
 
-  const restOptions = REST_OPTIONS.map((seconds) => {
-    if (seconds === null) return { value: 'off', label: t('routine.restOff') };
-    const { value, unit } = formatRest(seconds);
-    return { value: String(seconds), label: t(unit === 's' ? 'rest.s' : 'rest.min', { n: value }) };
-  });
 
   return (
     <form onSubmit={save} className="mx-auto w-full max-w-3xl space-y-5">
@@ -155,7 +150,6 @@ export function RoutineEditor({
               index={index}
               count={draft.exercises.length}
               exercise={byId.get(item.exerciseId)}
-              restOptions={restOptions}
               onPatch={(patch) => patchExercise(index, patch)}
               onMove={(to) => setDraft((prev) => ({ ...prev, exercises: moveItem(prev.exercises, index, to) }))}
               onRemove={() =>
@@ -194,7 +188,6 @@ function ExerciseRow({
   index,
   count,
   exercise,
-  restOptions,
   onPatch,
   onMove,
   onRemove,
@@ -203,7 +196,6 @@ function ExerciseRow({
   index: number;
   count: number;
   exercise: Exercise | undefined;
-  restOptions: Array<{ value: string; label: string }>;
   onPatch: (patch: Partial<RoutineExercise>) => void;
   onMove: (to: number) => void;
   onRemove: () => void;
@@ -246,9 +238,9 @@ function ExerciseRow({
           <span className="text-xs text-zinc-500">{t('routine.rest')}</span>
           <Dropdown
             label={t('routine.rest')}
-            value={item.restSeconds === null ? 'off' : String(item.restSeconds)}
-            options={restOptions}
-            onChange={(value) => onPatch({ restSeconds: value === 'off' ? null : Number(value) })}
+            value={restToOption(item.restSeconds)}
+            options={restOptions(t)}
+            onChange={(value) => onPatch({ restSeconds: optionToRest(value) })}
           />
         </div>
       </div>

@@ -1,20 +1,51 @@
 import { useMemo, useState } from 'react';
-import { newId } from '../lib/calc';
+import { completedSets, formatDuration, newId } from '../lib/calc';
 import { useT } from '../lib/i18n-context';
 import type { Exercise, Routine } from '../lib/types';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
+import type { WorkoutSessionApi } from '../lib/use-workout-session';
+import { ActiveWorkout, useNow } from './ActiveWorkout';
 import { exerciseMeta } from './exercise-labels';
 import { RoutineEditor } from './RoutineEditor';
 import { Btn } from './ui';
 
 type View = { kind: 'list' } | { kind: 'edit'; routine: Routine; isNew: boolean };
 
-/** Routines and the exercise library. Logging a workout from a routine comes next. */
-export function WorkoutTab({ library, onToast }: { library: WorkoutLibrary; onToast: (message: string) => void }) {
+/**
+ * Routines, the exercise library, and the workout being logged. While a workout runs, opening
+ * the tab goes straight to it; "Routines" steps back to the list without stopping it.
+ */
+export function WorkoutTab({
+  library,
+  session,
+  onToast,
+}: {
+  library: WorkoutLibrary;
+  session: WorkoutSessionApi;
+  onToast: (message: string) => void;
+}) {
   const { t } = useT();
   const [view, setView] = useState<View>({ kind: 'list' });
+  const [minimized, setMinimized] = useState(false);
+  const active = session.session?.workout ?? null;
 
   if (library.status === 'idle' || library.status === 'loading') return <WorkoutSkeleton />;
+
+  if (active?.finishedAt) return <PendingUpload api={session} />;
+
+  if (active && !minimized) {
+    return (
+      <ActiveWorkout
+        api={session}
+        library={library}
+        onToast={onToast}
+        onMinimize={() => {
+          setMinimized(true);
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
+  }
 
   if (library.status === 'error') {
     return (
@@ -46,6 +77,13 @@ export function WorkoutTab({ library, onToast }: { library: WorkoutLibrary; onTo
   const startNew = () =>
     setView({ kind: 'edit', isNew: true, routine: { id: newId(), name: '', notes: '', exercises: [] } });
 
+  function start(routine: Routine | null) {
+    if (active) onToast(t('workout.alreadyActive'));
+    else session.start(routine, t('workout.emptyName'));
+    setMinimized(false);
+    window.scrollTo({ top: 0 });
+  }
+
   async function deleteRoutine(routine: Routine) {
     if (!window.confirm(t('confirm.deleteRoutine', { name: routine.name }))) return;
     try {
@@ -58,10 +96,23 @@ export function WorkoutTab({ library, onToast }: { library: WorkoutLibrary; onTo
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8">
+      {active ? (
+        <ResumeBanner startedAt={active.startedAt} name={active.name} onResume={() => setMinimized(false)} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => start(null)}
+          className="surface flex w-full items-center justify-center gap-2 py-3.5 text-sm font-semibold transition hover:bg-zinc-900/[0.03] active:scale-[0.99] dark:hover:bg-white/[0.03]"
+        >
+          <PlayIcon />
+          {t('workout.startEmpty')}
+        </button>
+      )}
+
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3 px-1">
           <h2 className="text-sm font-semibold">{t('workout.routines')}</h2>
-          <Btn size="sm" variant="primary" onClick={startNew}>
+          <Btn size="sm" onClick={startNew}>
             <span aria-hidden>+</span> {t('workout.newRoutine')}
           </Btn>
         </div>
@@ -78,6 +129,7 @@ export function WorkoutTab({ library, onToast }: { library: WorkoutLibrary; onTo
                 key={routine.id}
                 routine={routine}
                 exercises={library.exercises}
+                onStart={() => start(routine)}
                 onEdit={() => setView({ kind: 'edit', isNew: false, routine })}
                 onDelete={() => void deleteRoutine(routine)}
               />
@@ -94,11 +146,13 @@ export function WorkoutTab({ library, onToast }: { library: WorkoutLibrary; onTo
 function RoutineCard({
   routine,
   exercises,
+  onStart,
   onEdit,
   onDelete,
 }: {
   routine: Routine;
   exercises: Exercise[];
+  onStart: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -117,6 +171,12 @@ function RoutineCard({
         </p>
         {names && <p className="mt-2 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{names}</p>}
       </button>
+      <div className="px-5 pb-5">
+        <Btn variant="primary" className="w-full justify-center" onClick={onStart} disabled={routine.exercises.length === 0}>
+          <PlayIcon />
+          {t('workout.start')}
+        </Btn>
+      </div>
       <button
         type="button"
         onClick={onDelete}
@@ -241,6 +301,67 @@ function WorkoutSkeleton() {
         <div className="surface h-28 animate-pulse" />
       </div>
       <div className="surface h-14 animate-pulse" />
+    </div>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" />
+    </svg>
+  );
+}
+
+function ResumeBanner({ name, startedAt, onResume }: { name: string; startedAt: string; onResume: () => void }) {
+  const { t } = useT();
+  const now = useNow(1000);
+  return (
+    <button
+      type="button"
+      onClick={onResume}
+      className="surface flex w-full items-center justify-between gap-3 px-5 py-4 text-left ring-2 ring-emerald-500/40 transition active:scale-[0.99]"
+    >
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+          <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+          {t('workout.inProgress')}
+        </span>
+        <span className="mt-0.5 block truncate font-semibold">{name}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-3">
+        <span className="text-lg font-bold tabular-nums">{formatDuration(now - Date.parse(startedAt))}</span>
+        <span className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white">{t('workout.resume')}</span>
+      </span>
+    </button>
+  );
+}
+
+/** A finished workout the server hasn't confirmed yet. It's kept on the device until it has. */
+function PendingUpload({ api }: { api: WorkoutSessionApi }) {
+  const { t } = useT();
+  const workout = api.session!.workout;
+  const duration = Date.parse(workout.finishedAt!) - Date.parse(workout.startedAt);
+
+  function discard() {
+    if (window.confirm(t('confirm.discardWorkout'))) api.discard();
+  }
+
+  return (
+    <div className="surface mx-auto max-w-3xl px-5 py-8 text-center">
+      <p className="font-semibold">{t('log.pendingTitle')}</p>
+      <p className="mt-1 text-sm text-zinc-500">
+        {workout.name} · {formatDuration(duration)} · {t('log.setCount', { count: completedSets(workout).length })}
+      </p>
+      <p className="mx-auto mt-3 max-w-sm text-sm text-zinc-600 dark:text-zinc-400">{t('log.pendingHint')}</p>
+      <div className="mt-5 flex justify-center gap-2">
+        <Btn variant="primary" disabled={api.uploading} onClick={() => void api.retry()}>
+          {api.uploading ? t('log.uploading') : t('log.retry')}
+        </Btn>
+        <Btn variant="danger" disabled={api.uploading} onClick={discard}>
+          {t('log.discard')}
+        </Btn>
+      </div>
     </div>
   );
 }

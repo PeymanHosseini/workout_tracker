@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Exercise, Routine } from './types';
+import { groupPreviousSets, type workoutToSave } from './calc';
+import type { Exercise, PreviousSet, Routine } from './types';
 import {
   rowToExercise,
   rowToRoutine,
@@ -29,7 +30,13 @@ export interface WorkoutStore {
   /** Create or replace a routine with its exercise list, atomically. */
   saveRoutine(routine: Routine, position: number): Promise<void>;
   deleteRoutine(id: string): Promise<void>;
+  /** Save a finished workout. Safe to retry: the same id replaces, never duplicates. */
+  saveWorkout(payload: WorkoutPayload): Promise<void>;
+  /** For each exercise, the completed sets from the last finished workout that had it. */
+  lastPerformance(exerciseIds: string[]): Promise<Record<string, PreviousSet[]>>;
 }
+
+export type WorkoutPayload = NonNullable<ReturnType<typeof workoutToSave>>;
 
 const EXERCISE_COLUMNS = 'id, name, muscle_group, equipment, archived_at';
 
@@ -104,6 +111,18 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
     async deleteRoutine(id) {
       const { error } = await client.from('routines').delete().eq('user_id', userId).eq('id', id);
       if (error) throw new Error(error.message);
+    },
+
+    async saveWorkout(payload) {
+      const { error } = await client.rpc('save_workout', { p_workout: payload });
+      if (error) throw new Error(error.message);
+    },
+
+    async lastPerformance(exerciseIds) {
+      if (!exerciseIds.length) return {};
+      const { data, error } = await client.rpc('last_performance', { p_exercise_ids: exerciseIds });
+      if (error) throw new Error(error.message);
+      return groupPreviousSets((data as Parameters<typeof groupPreviousSets>[0]) ?? []);
     },
   };
 }

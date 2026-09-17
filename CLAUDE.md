@@ -65,6 +65,8 @@ components/
   WorkoutTab.tsx          → routines list + exercise library (only with a workoutStore, i.e. signed in)
   RoutineEditor.tsx       → routine draft (name, notes, exercises, sets, rest); Save writes it atomically
   ExercisePicker.tsx      → multi-select / create exercises; portalled to <body>
+  ActiveWorkout.tsx       → logging screen: clock, set table (previous/kg/reps/✓), rest timer bar,
+                            header chip (WorkoutChip) shown on other tabs while a workout runs
   ProgressTab.tsx         → goal, 4 key numbers (last 4 weeks), weight chart, History list of
                             archived weeks by month (a week opens in the calendar via focusDate)
   ui.tsx                  → KpiCard, Btn, Toast, EmptyState, BackupNotice
@@ -81,7 +83,9 @@ lib/
   supabase-store.ts      → TrackerStore backed by Postgres (per-user rows)
   workout-store.ts       → WorkoutStore: exercises + routines, one call per change (no offline yet)
   workout-sync.ts        → pure workout row ⇄ type mapping
-  use-workout-library.ts → loads workout data when the tab first opens; confirmed (not optimistic) writes
+  use-workout-library.ts → loads workout data when the tab first opens; confirmed (not optimistic) writes;
+                           falls back to a device copy when offline
+  use-workout-session.ts → the workout being logged, kept in localStorage until Finish uploads it
   supabase/              → browser + server clients
   constants.ts           → STORAGE_KEY, day/field/color constants, KCAL_PER_KG
   calc.ts                → ALL pure logic (summaries, archiving, migration, chart data)
@@ -129,6 +133,12 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   `removeExercise` tries a delete and falls back to hiding on a foreign-key error (the 409 in the
   console is expected). Routines are saved through the `save_routine` function, which replaces the
   routine's exercise list in one transaction (so `routine_exercises` ids change on every save).
+- **Logging** happens on the device: the running workout (and its rest timer, as an end time) is
+  written to `localStorage` (`cut-tracker-workout:<user>:session`) on every change and reaches the
+  DB only on Finish, through `save_workout` — idempotent by client id, so a retry never duplicates.
+  A finished-but-unsent workout keeps `finishedAt` and retries on `online`. Only ticked sets are
+  saved. Ticking a blank set copies the "Previous" value that was shown (`toggleSetDone`); a typed
+  value is never overwritten. "Previous" comes from `last_performance`.
 - Local migrations aren't tracked in `supabase_migrations` (they were applied by hand), so
   `supabase migration up` re-runs `init` and fails. Apply a new file with
   `docker exec -i supabase_db_cut-tracker psql -U postgres -v ON_ERROR_STOP=1 -1 < <file>`.

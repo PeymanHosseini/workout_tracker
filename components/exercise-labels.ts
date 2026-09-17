@@ -1,4 +1,5 @@
-import { EQUIPMENT, MUSCLE_GROUPS, type Equipment, type MuscleGroup } from '../lib/constants';
+import { formatRest } from '../lib/calc';
+import { EQUIPMENT, MUSCLE_GROUPS, REST_OPTIONS, type Equipment, type MuscleGroup } from '../lib/constants';
 import type { Translate } from '../lib/i18n';
 
 const isMuscle = (v: string | null): v is MuscleGroup => MUSCLE_GROUPS.includes(v as MuscleGroup);
@@ -16,3 +17,15 @@ export function exerciseMeta(
     .filter(Boolean)
     .join(' · ');
 }
+
+/** Choices for a rest-timer dropdown ("Off", "30 s" … "5 min"); values are seconds or 'off'. */
+export function restOptions(t: Translate): Array<{ value: string; label: string }> {
+  return REST_OPTIONS.map((seconds) => {
+    if (seconds === null) return { value: 'off', label: t('routine.restOff') };
+    const { value, unit } = formatRest(seconds);
+    return { value: String(seconds), label: t(unit === 's' ? 'rest.s' : 'rest.min', { n: value }) };
+  });
+}
+
+export const restToOption = (seconds: number | null) => (seconds === null ? 'off' : String(seconds));
+export const optionToRest = (value: string) => (value === 'off' ? null : Number(value));
