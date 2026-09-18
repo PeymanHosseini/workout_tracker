@@ -6,6 +6,7 @@ import type { Exercise, Routine, RoutineExercise } from '../lib/types';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
 import { Dropdown } from './Dropdown';
 import { ExercisePicker } from './ExercisePicker';
+import { ExerciseNote } from './ExerciseNote';
 import { ExerciseThumb, useCatalog } from './ExerciseThumb';
 import type { CatalogExercise } from '../lib/exercise-catalog';
 import { exerciseMeta, optionToRest, restOptions, restToOption } from './exercise-labels';
@@ -234,6 +235,10 @@ function ExerciseRow({
           <IconButton label={t('routine.moveDown')} disabled={index === count - 1} onClick={() => onMove(index + 1)} path="M6 9l6 6 6-6" />
           <IconButton label={t('routine.remove')} danger onClick={onRemove} path="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
         </div>
+      </div>
+
+      <div className="pl-[3.75rem]">
+        <ExerciseNote value={item.notes} onChange={(notes) => onPatch({ notes })} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 pl-[3.75rem]">

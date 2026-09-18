@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   completedSets,
+  setLabels,
   groupWorkoutsByWeek,
   shortDateRange,
   weeksAgo,
@@ -212,7 +213,8 @@ function WorkoutRow({
           </p>
           {workout.exercises.map((e) => {
             const exercise = exercises.get(e.exerciseId);
-            const done = e.sets.filter((s) => s.completed);
+            const labels = setLabels(e.sets);
+            const done = e.sets.map((set, i) => ({ set, label: labels[i] })).filter(({ set }) => set.completed);
             return (
               <div key={e.id} className="flex items-start gap-3">
                 <ExerciseThumb
@@ -222,8 +224,11 @@ function WorkoutRow({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{exercise?.name ?? t('routine.missingExercise')}</p>
+                  {e.notes && <p className="truncate text-xs italic text-amber-700 dark:text-amber-300">{e.notes}</p>}
                   <p className="text-xs tabular-nums text-zinc-500">
-                    {done.map((s) => setText(s.weightKg, s.reps)).join('  ·  ')}
+                    {done
+                      .map(({ set, label }) => `${label === 'W' ? 'W ' : ''}${setText(set.weightKg, set.reps)}`)
+                      .join('  ·  ')}
                   </p>
                 </div>
               </div>

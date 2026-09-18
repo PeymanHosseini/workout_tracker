@@ -6,6 +6,14 @@ import type { Language } from './types';
  * runtime rather than showing a raw key.
  */
 const en = {
+  'log.note': 'Note',
+  'log.notePlaceholder': 'Belt from set 3, elbow felt fine…',
+  'log.setOptions': 'Set {set}: type and options',
+  'setKind.normal': 'Working set',
+  'setKind.warmup': 'Warm-up',
+  'setKind.drop': 'Drop set',
+  'setKind.failure': 'To failure',
+  'routine.exerciseNote': 'Note for this exercise',
   'sync.workoutSynced': 'Saved to your account — you can carry on from another device',
   'sync.workoutOffline': 'Kept on this device — it syncs when you’re back online',
   'sync.workoutElsewhere': 'Another device has a workout running, so this one stays on this device until you finish it',
@@ -362,6 +370,14 @@ export type TranslationKey = keyof typeof en;
 type Dictionary = Record<TranslationKey, string>;
 
 const de: Dictionary = {
+  'log.note': 'Notiz',
+  'log.notePlaceholder': 'Ab Satz 3 mit Gürtel, Ellbogen okay…',
+  'log.setOptions': 'Satz {set}: Art und Optionen',
+  'setKind.normal': 'Arbeitssatz',
+  'setKind.warmup': 'Aufwärmen',
+  'setKind.drop': 'Drop-Satz',
+  'setKind.failure': 'Bis zum Muskelversagen',
+  'routine.exerciseNote': 'Notiz zu dieser Übung',
   'sync.workoutSynced': 'In deinem Konto gespeichert – du kannst auf einem anderen Gerät weitermachen',
   'sync.workoutOffline': 'Auf diesem Gerät gespeichert – wird synchronisiert, sobald du wieder online bist',
   'sync.workoutElsewhere': 'Auf einem anderen Gerät läuft ein Training – dieses bleibt bis zum Beenden auf diesem Gerät',
@@ -715,6 +731,14 @@ const de: Dictionary = {
 };
 
 const es: Dictionary = {
+  'log.note': 'Nota',
+  'log.notePlaceholder': 'Cinturón desde la serie 3, el codo bien…',
+  'log.setOptions': 'Serie {set}: tipo y opciones',
+  'setKind.normal': 'Serie efectiva',
+  'setKind.warmup': 'Calentamiento',
+  'setKind.drop': 'Serie descendente',
+  'setKind.failure': 'Al fallo',
+  'routine.exerciseNote': 'Nota para este ejercicio',
   'sync.workoutSynced': 'Guardado en tu cuenta: puedes seguir desde otro dispositivo',
   'sync.workoutOffline': 'Guardado en este dispositivo: se sincronizará cuando vuelvas a tener conexión',
   'sync.workoutElsewhere': 'Otro dispositivo tiene un entreno en curso, así que este se queda aquí hasta que lo termines',
@@ -1068,6 +1092,14 @@ const es: Dictionary = {
 };
 
 const tr: Dictionary = {
+  'log.note': 'Not',
+  'log.notePlaceholder': '3. setten sonra kemer, dirsek iyiydi…',
+  'log.setOptions': '{set}. set: tür ve seçenekler',
+  'setKind.normal': 'Çalışma seti',
+  'setKind.warmup': 'Isınma',
+  'setKind.drop': 'Drop set',
+  'setKind.failure': 'Tükenene kadar',
+  'routine.exerciseNote': 'Bu egzersiz için not',
   'sync.workoutSynced': 'Hesabına kaydedildi — başka bir cihazdan devam edebilirsin',
   'sync.workoutOffline': 'Bu cihazda tutuluyor — çevrimiçi olunca eşitlenecek',
   'sync.workoutElsewhere': 'Başka bir cihazda süren bir antrenman var; bu, bitirene kadar bu cihazda kalır',

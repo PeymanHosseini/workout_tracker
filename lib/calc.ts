@@ -916,8 +916,30 @@ export function toggleSetDone(set: WorkoutSet, previous: PreviousSet | undefined
   };
 }
 
+/** A set that counts towards the numbers: ticked, and not a warm-up. */
+export const isWorkingSet = (set: WorkoutSet) => set.completed && set.kind !== 'warmup';
+
+/**
+ * The ticked sets that count — warm-ups are left out of every total, record and "previous",
+ * the way a lifter counts them.
+ */
 export function completedSets(workout: Workout): WorkoutSet[] {
-  return workout.exercises.flatMap((e) => e.sets.filter((s) => s.completed));
+  return workout.exercises.flatMap((e) => e.sets.filter(isWorkingSet));
+}
+
+/**
+ * What a set is called in its exercise: working sets are numbered, the rest wear a letter
+ * (W warm-up, D drop, F failure), so the numbering isn't thrown off by warm-ups.
+ */
+export function setLabels(sets: WorkoutSet[]): string[] {
+  let working = 0;
+  return sets.map((set) => {
+    if (set.kind === 'warmup') return 'W';
+    if (set.kind === 'drop') return 'D';
+    if (set.kind === 'failure') return 'F';
+    working += 1;
+    return String(working);
+  });
 }
 
 /** kg × reps over completed sets that have both; a bodyweight set adds nothing rather than 0 × reps. */
@@ -991,10 +1013,10 @@ export function overloadTargets(best: PreviousSet | null): PreviousSet[] {
   ];
 }
 
-/** Completed sets of a saved workout as numbers, for bestSet and summaries. */
+/** Completed working sets of a saved workout as numbers, for bestSet and summaries. */
 export function workoutSetNumbers(sets: WorkoutSet[]): PreviousSet[] {
   return sets
-    .filter((s) => s.completed)
+    .filter(isWorkingSet)
     .map((s) => ({ weightKg: toNum(s.weightKg), reps: toNum(s.reps) }));
 }
 
@@ -1251,7 +1273,7 @@ export function muscleGroupStats(workouts: Workout[], exercises: Map<string, Exe
   const groups = new Map<string, MuscleStat & { sessionIds: Set<string>; byExercise: Map<string, { sessions: Set<string>; sets: number }> }>();
   workouts.forEach((w) => {
     w.exercises.forEach((e) => {
-      const done = e.sets.filter((s) => s.completed);
+      const done = e.sets.filter(isWorkingSet);
       if (!done.length) return;
       const group = muscleOf(exercises.get(e.exerciseId));
       const stat =
@@ -1313,7 +1335,7 @@ export function exerciseHistory(workouts: Workout[], exerciseId: string): Exerci
 export function exercisesByFrequency(workouts: Workout[]): string[] {
   const counts = new Map<string, number>();
   workouts.forEach((w) =>
-    new Set(w.exercises.filter((e) => e.sets.some((s) => s.completed)).map((e) => e.exerciseId)).forEach((id) =>
+    new Set(w.exercises.filter((e) => e.sets.some(isWorkingSet)).map((e) => e.exerciseId)).forEach((id) =>
       counts.set(id, (counts.get(id) ?? 0) + 1),
     ),
   );

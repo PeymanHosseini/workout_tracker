@@ -6,8 +6,10 @@ import {
   emptySet,
   formatDuration,
   formatPrevious,
+  moveItem,
   overloadTargets,
   restRemaining,
+  setLabels,
   toggleSetDone,
   workoutExercise,
   workoutVolume,
@@ -23,7 +25,9 @@ import { ExerciseThumb, useCatalog } from './ExerciseThumb';
 import type { CatalogExercise } from '../lib/exercise-catalog';
 import { ExercisePicker } from './ExercisePicker';
 import { exerciseMeta, optionToRest, restOptions, restToOption } from './exercise-labels';
+import { ExerciseNote } from './ExerciseNote';
 import { NumberInput } from './NumberInput';
+import { SetMenu } from './SetMenu';
 import { playRestOver, primeRestSound } from './rest-sound';
 import { Btn } from './ui';
 
@@ -84,6 +88,10 @@ export function ActiveWorkout({
     if (session.backdated || set.completed || !exercise.restSeconds) return;
     primeRestSound();
     api.startRest(exercise.restSeconds);
+  }
+
+  function moveExercise(index: number, to: number) {
+    api.update((w) => ({ ...w, exercises: moveItem(w.exercises, index, to) }));
   }
 
   function addExercises(ids: string[]) {
@@ -168,10 +176,13 @@ export function ActiveWorkout({
         <p className="surface px-5 py-8 text-center text-sm text-zinc-500">{t('log.noExercises')}</p>
       )}
 
-      {workout.exercises.map((exercise) => (
+      {workout.exercises.map((exercise, index) => (
         <ExerciseCard
           key={exercise.id}
           item={exercise}
+          index={index}
+          count={workout.exercises.length}
+          onMove={(to) => moveExercise(index, to)}
           exercise={byId.get(exercise.exerciseId)}
           catalog={catalog}
           last={api.previous[exercise.exerciseId]}
@@ -182,6 +193,7 @@ export function ActiveWorkout({
           onRemoveSet={(setId) =>
             patchExercise(exercise.id, (e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }))
           }
+          onNote={(notes) => patchExercise(exercise.id, (e) => ({ ...e, notes }))}
           onRemove={() => {
             if (!window.confirm(t('confirm.removeWorkoutExercise'))) return;
             api.update((w) => ({ ...w, exercises: w.exercises.filter((e) => e.id !== exercise.id) }));
@@ -279,6 +291,9 @@ const setGrid = 'grid grid-cols-[1.75rem_minmax(0,1fr)_4.25rem_3.75rem_2.5rem] i
 
 function ExerciseCard({
   item,
+  index,
+  count,
+  onMove,
   exercise,
   catalog,
   last,
@@ -288,8 +303,12 @@ function ExerciseCard({
   onAddSet,
   onRemoveSet,
   onRemove,
+  onNote,
 }: {
   item: WorkoutExercise;
+  index: number;
+  count: number;
+  onMove: (to: number) => void;
   exercise: Exercise | undefined;
   catalog: CatalogExercise[] | null;
   last: LastPerformance | undefined;
@@ -299,10 +318,12 @@ function ExerciseCard({
   onAddSet: () => void;
   onRemoveSet: (setId: string) => void;
   onRemove: () => void;
+  onNote: (note: string) => void;
 }) {
   const { t } = useT();
   const meta = exercise ? exerciseMeta(exercise, t) : '';
   const previous = last?.sets ?? [];
+  const labels = setLabels(item.sets);
   const inputClass =
     'field w-full rounded-lg border px-2 py-1.5 text-center text-sm font-semibold tabular-nums outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
 
@@ -318,20 +339,16 @@ function ExerciseCard({
           </h2>
           {meta && <p className="truncate text-xs text-zinc-500">{meta}</p>}
         </div>
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={t('log.removeExercise')}
-          title={t('log.removeExercise')}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
-          </svg>
-        </button>
+        <div className="flex shrink-0 items-center">
+          <HeaderButton label={t('routine.moveUp')} disabled={index === 0} onClick={() => onMove(index - 1)} path="M18 15l-6-6-6 6" />
+          <HeaderButton label={t('routine.moveDown')} disabled={index === count - 1} onClick={() => onMove(index + 1)} path="M6 9l6 6 6-6" />
+          <HeaderButton label={t('log.removeExercise')} danger onClick={onRemove} path="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+        </div>
       </div>
 
       {last && <LastTime last={last} />}
+
+      <ExerciseNote value={item.notes} onChange={onNote} />
 
       <div className="mt-2 flex items-center gap-2">
         <svg className="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
@@ -356,8 +373,9 @@ function ExerciseCard({
       </div>
 
       <ol className="mt-1 space-y-1">
-        {item.sets.map((set, index) => {
-          const prev = previous[index];
+        {item.sets.map((set, setIndex) => {
+          // Warm-ups don't take a number and don't consume a "Previous" row.
+          const prev = previous[workingBefore(item.sets, setIndex)];
           const prevText = formatPrevious(prev);
           return (
             <li
@@ -366,28 +384,19 @@ function ExerciseCard({
                 set.completed ? 'bg-emerald-500/10 dark:bg-emerald-400/10' : ''
               }`}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  // Touch screens have no hover hint, so a set with values asks first.
-                  const hasValues = set.weightKg !== '' || set.reps !== '' || set.completed;
-                  if (hasValues && !window.confirm(t('confirm.removeSet', { n: index + 1 }))) return;
-                  onRemoveSet(set.id);
-                }}
-                aria-label={`${t('log.removeSet')} ${index + 1}`}
-                title={t('log.removeSet')}
-                className="relative flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums text-zinc-600 transition hover:bg-red-50 hover:text-red-600 dark:text-zinc-300 dark:hover:bg-red-500/10 dark:hover:text-red-400"
-              >
-                <span className="group-hover:hidden">{index + 1}</span>
-                <span aria-hidden className="hidden group-hover:inline">×</span>
-              </button>
+              <SetMenu
+                label={labels[setIndex]}
+                kind={set.kind}
+                onKind={(kind) => onSetChange(set.id, (s) => ({ ...s, kind }))}
+                onRemove={() => onRemoveSet(set.id)}
+              />
               <span className="truncate text-sm tabular-nums text-zinc-400 dark:text-zinc-500">{prevText || '—'}</span>
               <NumberInput
                 rule={SET_RULES.weightKg}
                 value={set.weightKg}
                 onValueChange={(weightKg) => onSetChange(set.id, (s) => ({ ...s, weightKg }))}
                 placeholder={prev?.weightKg != null ? String(prev.weightKg) : '—'}
-                aria-label={`${t('log.set')} ${index + 1} ${t('log.kg')}`}
+                aria-label={`${t('log.set')} ${labels[setIndex]} ${t('log.kg')}`}
                 className={inputClass}
               />
               <NumberInput
@@ -395,7 +404,7 @@ function ExerciseCard({
                 value={set.reps}
                 onValueChange={(reps) => onSetChange(set.id, (s) => ({ ...s, reps }))}
                 placeholder={prev?.reps != null ? String(prev.reps) : '—'}
-                aria-label={`${t('log.set')} ${index + 1} ${t('log.reps')}`}
+                aria-label={`${t('log.set')} ${labels[setIndex]} ${t('log.reps')}`}
                 className={inputClass}
               />
               <button
@@ -433,6 +442,44 @@ function ExerciseCard({
  * The rest countdown, pinned to the bottom of the screen. It runs off an end time rather than a
  * ticking counter, so a locked phone or a background tab still shows the right number on return.
  */
+/** How many working sets come before this one — which "Previous" row it lines up with. */
+function workingBefore(sets: WorkoutSet[], index: number): number {
+  return sets.slice(0, index).filter((s) => s.kind !== 'warmup').length;
+}
+
+function HeaderButton({
+  label,
+  path,
+  onClick,
+  disabled = false,
+  danger = false,
+}: {
+  label: string;
+  path: string;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={`flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition disabled:opacity-25 disabled:hover:bg-transparent ${
+        danger
+          ? 'hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400'
+          : 'hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+      }`}
+    >
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={path} />
+      </svg>
+    </button>
+  );
+}
+
 function RestTimer({ api }: { api: WorkoutSessionApi }) {
   const { t } = useT();
   const endsAt = api.session?.restEndsAt ?? null;
