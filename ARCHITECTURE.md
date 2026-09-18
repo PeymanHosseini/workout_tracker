@@ -1,7 +1,12 @@
-# How Cut Tracker works
+# How the tracker works
 
 A plain-language tour of the app: what each part does, how data moves, and where to look when
 something misbehaves. No prior knowledge of the codebase assumed.
+
+The app has two halves that share one account and one look: **Nutrition** (what you ate and
+weighed, day by day) and **Workout** (routines, logging a session, training progress). *Fitness
+Tracker* is a placeholder name; the repo and the storage keys still say `cut-tracker`, and renaming
+those would orphan saved data.
 
 ---
 
@@ -50,19 +55,20 @@ weeks, and would work in an iOS app.
 | `app/auth/confirm/route.ts` | Where the emailed sign-in **link** lands |
 | `middleware.ts` | Refreshes the session cookie on every request; redirects signed-out visitors |
 | `components/TrackerApp.tsx` | Holds all state, loads/saves, header, tab switching |
-| `components/WeekTab.tsx` | Home: swipeable week calendar (‹ › or swipe), editor for the selected day — current or archived — and the visible week's summary |
+| `components/WeekTab.tsx` | Nutrition tab: swipeable week calendar (‹ › or swipe), editor for the selected day — current or archived — and the visible week's summary |
 | `components/NumberInput.tsx` | Every number box. A text input that only ever holds digits and one decimal point |
 | `components/Dropdown.tsx` | Select that opens under its button; rendered into `<body>` so the panel can't clip it |
 | `components/ProgressTab.tsx` | Progress tab: goal, 4 key numbers, weight chart, History (archived weeks by month) |
-| `components/WorkoutTab.tsx` | Workout tab: routines and the exercise library (only when signed in) |
+| `components/WorkoutTab.tsx` | Workout tab: week strip, the chosen day, routines, history (only when signed in) |
 | `components/RoutineEditor.tsx` | Edit a routine as a draft: name, notes, exercises with sets and rest; saved in one go |
-| `components/ExercisePicker.tsx` | Search, pick several, or create exercises (starter suggestions included) |
+| `components/ExercisePicker.tsx` | Search the picture catalogue, pick several at once, or create your own |
+| `components/SetMenu.tsx` | The set number: working / warm-up / drop / failure, and remove |
+| `components/ExerciseNote.tsx` | A note on one exercise, in the workout and in the routine editor |
 | `components/ActiveWorkout.tsx` | Logging a workout: clock, sets with previous values, rest timer with −/+15 s |
 | `components/WorkoutHistory.tsx` | Calendar of training days plus past workouts by week; each opens to show its sets |
 | `components/TrainingProgress.tsx` | Progress → Training: volume per week, muscle-group frequency, per-exercise progress |
 | `components/WorkoutCalendar.tsx` | Week strip on the Workout tab: which days were trained, and logging a forgotten one |
 | `components/ExerciseThumb.tsx` | Exercise pictures (free-exercise-db), with a start/end viewer |
-| `lib/exercise-catalog.ts` | The bundled catalogue of ~870 exercises (built by `scripts/build-exercise-catalog.mjs`) |
 | `components/GoalCard.tsx` | Target weight, progress, projected date |
 | `components/SettingsPanel.tsx` | Slide-over from the avatar: account, theme, language, week start, data, sign out |
 | `components/ui.tsx` | Small shared pieces (buttons, cards, toast) |
@@ -72,11 +78,14 @@ weeks, and would work in an iOS app.
 | `lib/storage.ts` | The `TrackerStore` interface + the browser-only store |
 | `lib/supabase-store.ts` | The Postgres-backed store (per-day writes) |
 | `lib/offline-store.ts` | Wraps a store with a local cache + retry |
-| `lib/workout-store.ts` | Exercises and routines in Postgres — one call per change, no offline cache yet |
+| `lib/workout-store.ts` | Exercises, routines and workouts in Postgres — one call per change |
 | `lib/workout-sync.ts` | Converts workout rows ⇄ app types |
-| `lib/use-workout-library.ts` | Loads the workout data the first time the tab opens, keeps it across tab switches |
+| `lib/use-workout-library.ts` | Exercises and routines: loaded when the tab first opens, cached for offline reads |
 | `lib/use-workout-session.ts` | The workout in progress: stored on the device, mirrored to the server so another device can resume it, uploaded on Finish (retried when back online) |
 | `lib/sync.ts` | Converts app state ⇄ database rows, and works out what changed |
+| `lib/use-finished-workouts.ts` | Every finished workout — history, its calendar, the Training charts |
+| `lib/exercise-catalog.ts` | The bundled catalogue of ~870 exercises and their picture URLs |
+| `scripts/build-exercise-catalog.mjs` | Rebuilds that catalogue from free-exercise-db (pinned commit) |
 | `supabase/migrations/` | The database schema (tables, rules, indexes) |
 
 ---
@@ -111,9 +120,59 @@ Three tables:
 Weeks and months are therefore *questions asked of dates*, not stored objects. That's why the same
 day can never be counted twice, and why History can group weeks by month without storing months.
 
+**Training** lives in five more tables, split the same way — a plan, and what actually happened:
+
+```
+exercises ─┬─ routine_exercises ── routines        the plan
+           └─ workout_exercises ── workouts        what you did
+                     └─ workout_sets               one row per set
+```
+
+- **`exercises`** — your exercise list. `catalog_id` links one to the bundled picture catalogue
+  (free-exercise-db); a custom exercise simply has none.
+- **`routines` / `routine_exercises`** — a session template: which exercises, in which order, how
+  many sets, how long to rest.
+- **`workouts` / `workout_exercises` / `workout_sets`** — the log. One row per set, with `kind`
+  (working, warm-up, drop, failure). A blank weight stays `NULL`, exactly like an untracked day: a
+  bodyweight set has no weight and must never be averaged as zero.
+
+A workout with `finished_at NULL` is *in progress*. A partial unique index allows only one of those
+per user, which is what makes "carry on from another device" safe.
+
 ---
 
-## 4. What happens when you type a number
+## 4. What happens when you log a workout
+
+```
+Start (from a routine, empty, or for a day you forgot)
+  → the whole session is written to localStorage on every change   ← a gym with no signal is fine
+  → ~2.5s after the last change it is also mirrored to Postgres (finished_at NULL)
+       └─ another device with no session of its own picks it up on load
+  → tick a set  → rest countdown starts (beeps and vibrates when it's over)
+  → Finish      → save_workout() writes the workout, its exercises and its sets in one transaction
+```
+
+The set values you see while logging come from `last_performance()`: the completed working sets of
+the last finished workout with that exercise, shown as "Previous" and offered when you tick a blank
+set. Nothing is ever filled in behind your back — an untouched set stays blank.
+
+Three rules keep the copies honest:
+
+1. **Saving is idempotent.** The workout's id comes from the device, so a retry after a lost
+   response replaces the workout instead of adding a second one.
+2. **A finished workout can't be un-finished.** A device still mirroring an older copy is refused by
+   `save_workout`, so finishing on your phone survives a laptop left open on the same session.
+3. **Discarding deletes the mirrored copy**, and ids dropped on this device are never adopted back.
+
+If the mirror fails because another device is already mid-workout (`23505` from that unique index),
+this device keeps logging locally and says so; finishing still works.
+
+**Warm-ups don't count.** `isWorkingSet` — ticked, and not a warm-up — is what every total, record,
+chart and "Previous" is built from, so a 40 kg warm-up never dilutes your numbers.
+
+---
+
+## 5. What happens when you type a number
 
 ```
 You type 1900 in "Eat"
@@ -138,7 +197,7 @@ Two safety rules worth knowing, both in `lib/offline-store.ts` and `TrackerApp.t
 
 ---
 
-## 5. What happens when you sign in
+## 6. What happens when you sign in
 
 ```
 Enter email → Supabase emails a 6-digit code and a link
@@ -156,7 +215,7 @@ Locally, no real email leaves your machine — read it at http://127.0.0.1:54324
 
 ---
 
-## 6. Why one user can't see another's data
+## 7. Why one user can't see another's data
 
 Each table has a **row-level security** policy:
 
@@ -177,7 +236,7 @@ Deleting an account cascades: all entries, weeks and the profile go with it.
 
 ---
 
-## 7. Infrastructure
+## 8. Infrastructure
 
 | Container | Port | What it is |
 | --- | --- | --- |
@@ -202,7 +261,7 @@ select count(*) from auth.users;
 
 ---
 
-## 8. When something breaks
+## 9. When something breaks
 
 | Symptom | Most likely cause | Where to look |
 | --- | --- | --- |
@@ -218,6 +277,9 @@ select count(*) from auth.users;
 | A red outline around a number | Value outside `FIELD_RULES` (e.g. weight under 20) — it isn't saved until valid | `lib/constants.ts` |
 | `JWT issued at future` in the browser | The API briefly rejected a just-issued token | `readRowsWithRetry` in `lib/supabase-store.ts` retries the first load |
 | An imported backup's current week is ignored | `rowHasData` counts a *date* as data, and fresh weeks are pre-dated | Use `rowHasValues` for "is this week empty?" checks |
+| An exercise shows a letter instead of a picture | It has no catalogue link (a custom exercise), or the picture failed to load | `resolveCatalogId` in `lib/calc.ts`; the CDN URL in `lib/exercise-catalog.ts` |
+| A workout won't appear on another device | It only mirrors a couple of seconds after the last change, and never while another device is mid-workout | The line above the clock; `syncState` in `lib/use-workout-session.ts` |
+| Totals look too high | A warm-up got counted | `isWorkingSet` in `lib/calc.ts` |
 | No sign-in email arrives | Locally none is sent — it's captured, not delivered | http://127.0.0.1:54324 |
 | "row-level security policy" error | Writing a row whose `user_id` isn't you | The policy in `supabase/migrations/` |
 | `JWT issued at future` | Container clock drift (often after the Mac sleeps) | `docker restart supabase_auth_* supabase_rest_*` |
@@ -235,7 +297,7 @@ npx tsx -e "import {weekSummary} from './lib/calc'; console.log(weekSummary([...
 
 ---
 
-## 9. Deliberate decisions
+## 10. Deliberate decisions
 
 - **Numbers stored as strings in the UI** so a half-typed value never becomes a wrong number.
 - **Averages are always recomputed**, never read back from storage, so a stale stored average can't
@@ -245,10 +307,14 @@ npx tsx -e "import {weekSummary} from './lib/calc'; console.log(weekSummary([...
 - **Whole-snapshot state, per-day writes.** The app keeps everything in memory (a year is ~365 small
   rows), which keeps components simple, while the store narrows each save to the days that changed.
 
-## 10. Known gaps
+## 11. Known gaps
 
 - Cross-device conflicts resolve per day, not per field — two devices editing the *same* day on the
-  same round trip: last write wins.
+  same round trip: last write wins. The same is true of a workout mirrored from two devices.
+- Routines and exercises are **online-only to write**: the list is cached for the gym, but creating
+  an exercise or saving a routine while offline fails with a message. Logging itself is offline-safe.
 - No automated tests run on commit; the logic is pure and testable, but nothing enforces it.
 - No rate limiting on sign-in; needed before public signups.
-- Hosting not chosen; the local database is disposable.
+- Not deployed anywhere; the local database is disposable. See [ROADMAP.md](ROADMAP.md).
+
+What's planned, and in what order, lives in **[ROADMAP.md](ROADMAP.md)**.

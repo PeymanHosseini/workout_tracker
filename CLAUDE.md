@@ -1,8 +1,14 @@
-# Cut Tracker
+# Fitness Tracker (repo: cut-tracker)
 
 A nutrition, body-weight and workout tracker (shown as "Fitness Tracker" — a placeholder until the
 final name is chosen; the repo and storage keys keep "cut-tracker"). The first tab (`Tab` 'week')
-is labelled **Nutrition**. Next.js 14 (App Router) + TypeScript (strict) + Tailwind + Recharts. All data lives in the browser's `localStorage` — there is no backend, no auth, no database.
+is labelled **Nutrition**. Next.js 14 (App Router) + TypeScript (strict) + Tailwind + Recharts, with
+Supabase (Postgres + email sign-in) behind it. The browser talks to Postgres directly — row-level
+security is what keeps accounts apart — and `localStorage` is the offline cache, plus the only home
+of the workout you're currently logging until it's mirrored.
+
+Planned work and its order: **[ROADMAP.md](ROADMAP.md)**. A plain-language tour of the app:
+**[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ## Commands
 
@@ -67,6 +73,8 @@ components/
   WorkoutTab.tsx          → start/resume, routines, workout history (only with a workoutStore, i.e. signed in)
   RoutineEditor.tsx       → routine draft (name, notes, exercises, sets, rest); Save writes it atomically
   ExercisePicker.tsx      → multi-select / create exercises; portalled to <body>
+  SetMenu.tsx             → set type (working/warm-up/drop/failure) + remove, from the set number
+  ExerciseNote.tsx        → per-exercise note, shared by the workout and the routine editor
   ActiveWorkout.tsx       → logging screen: clock, set table (previous/kg/reps/✓), rest timer bar,
                             header chip (WorkoutChip) shown on other tabs while a workout runs;
                             "Last time" box per exercise with an overload target (bestSet/overloadTargets)
@@ -231,7 +239,10 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
    with the live week. Each `CalendarDay` carries a `source` (live index, or archived week id +
    index) so edits are written back to where the day lives; `source: null` = never tracked
    (read-only). Older archives can start on a different weekday — never page by archive.
-9. **Numbers are validated at every boundary**, all driven by `FIELD_RULES`/`GOAL_RULES` in
+9. **Warm-ups don't count.** `isWorkingSet` (ticked and not a warm-up) is what totals, volume,
+   records, "Previous" and `last_performance` use; `setLabels` numbers working sets and letters the
+   rest (W/D/F). A warm-up row is skipped when lining a set up with its previous value.
+10. **Numbers are validated at every boundary**, all driven by `FIELD_RULES`/`GOAL_RULES` in
    `constants.ts` (which mirror the DB check constraints):
    - typing → `<NumberInput>` runs `sanitizeNumber` (digits + one decimal point; comma, Persian
      and full-width digits accepted). Never use `type="number"` — browsers disagree about it.

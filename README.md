@@ -1,15 +1,32 @@
-# Cut Tracker
+# Fitness Tracker
 
-A calorie-deficit tracker for a cut: log what you burn and eat each day, weigh in when you feel
-like it, and see whether the scale agrees with your deficit.
+Nutrition, body weight and training in one app. Shown as *Fitness Tracker* for now — a placeholder
+until the real name is chosen; the repo and the saved-data keys still say `cut-tracker`.
+
+**Nutrition**
 
 - Day-by-day logging of burn, eat, carbs, fat, protein — blank means "not tracked", never zero
 - Weigh in any day; the weight chart shows a 7-day moving average
-- Swipe the calendar back through archived weeks and edit any day; History lists them by month
+- Swipe the calendar back through past weeks and edit any day; History lists them by month
 - Goal: target weight, measured rate of loss, and a projected finish date
 - Estimated real maintenance calories (TDEE) from your own intake vs the scale
+
+**Workout**
+
+- Routines, and a searchable catalogue of ~870 exercises with pictures (free-exercise-db)
+- Log a session: previous weights and reps in view, warm-up / drop / failure sets, per-exercise
+  notes, and a rest timer that beeps when it's over
+- A session you forgot can be logged for an earlier day from the week strip
+- History by week with a calendar of training days
+- Training progress: volume per week, how often each muscle group is trained, and per-exercise
+  progress (estimated 1RM, top weight, volume)
+
+**Both**
+
 - Accounts: sign in by email, each user sees only their own data
-- Works offline — entries are kept on the device and synced when you're back
+- Four languages: English, German, Spanish, Turkish
+- Works offline — entries and the workout you're logging stay on the device and sync later; a
+  workout in progress can be picked up on another device
 
 Stack: Next.js 14 (App Router) · TypeScript · Tailwind · Recharts · Supabase (Postgres + auth).
 
@@ -51,7 +68,12 @@ npx tsc --noEmit     # typecheck (use this, not `npm run build`, while Docker is
 npx supabase start   # local database + auth
 npx supabase stop    # stop them
 npx supabase db reset # re-apply migrations from scratch (wipes local data)
+
+node scripts/build-exercise-catalog.mjs   # refresh the bundled exercise catalogue
 ```
+
+Migrations here were applied by hand (`docker exec -i supabase_db_cut-tracker psql -U postgres -1 <
+file.sql`), so `supabase migration up` doesn't know about them and will try to re-run the first one.
 
 When `package.json` changes, rebuild the container **and** renew its volume, or the new packages
 stay invisible inside it:
@@ -65,10 +87,7 @@ docker compose up --build -d --renew-anon-volumes
 Data entered before accounts existed lives in your browser's localStorage. Export it from the
 ⋯ menu (**Export all data**), then sign in and use **Import backup**.
 
-## Not done yet
+## What's next
 
-- Hosting isn't chosen — the local stack is disposable. For production: create a Supabase project,
-  `supabase db push`, and swap the two values in `.env.local`.
-- No rate limiting or privacy policy yet (needed before opening signups to the public).
-- No iOS app; the logic in `lib/` is deliberately portable for when that happens.
-- No automated test suite — logic in `lib/` is pure and easy to test, but nothing runs on commit.
+Not deployed anywhere yet, no iOS app, no automated tests. What is planned, and in what order, is
+in **[ROADMAP.md](ROADMAP.md)**.
