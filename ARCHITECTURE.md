@@ -75,7 +75,7 @@ weeks, and would work in an iOS app.
 | `lib/workout-store.ts` | Exercises and routines in Postgres — one call per change, no offline cache yet |
 | `lib/workout-sync.ts` | Converts workout rows ⇄ app types |
 | `lib/use-workout-library.ts` | Loads the workout data the first time the tab opens, keeps it across tab switches |
-| `lib/use-workout-session.ts` | The workout in progress: stored on the device, uploaded once on Finish (retried when back online) |
+| `lib/use-workout-session.ts` | The workout in progress: stored on the device, mirrored to the server so another device can resume it, uploaded on Finish (retried when back online) |
 | `lib/sync.ts` | Converts app state ⇄ database rows, and works out what changed |
 | `supabase/migrations/` | The database schema (tables, rules, indexes) |
 

@@ -150,8 +150,15 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   `backdated`, so there's no live clock (a duration is chosen instead), no rest timer, and
   "Previous" comes from before that date (`last_performance(ids, before)`).
 - **Logging** happens on the device: the running workout (and its rest timer, as an end time) is
-  written to `localStorage` (`cut-tracker-workout:<user>:session`) on every change and reaches the
-  DB only on Finish, through `save_workout` — idempotent by client id, so a retry never duplicates.
+  written to `localStorage` (`cut-tracker-workout:<user>:session`) on every change, so a gym with no
+  signal loses nothing. It is also **mirrored** to the DB ~2.5 s after the last change
+  (`workoutToSync`, `finished_at` NULL) so another device can carry on with it: a device with no
+  session of its own adopts the unfinished workout on load, and `syncState`
+  (local/saving/synced/offline/elsewhere) is shown above the clock. `save_workout` refuses to
+  un-finish a workout another device already finished, and the one-unfinished-workout index turns a
+  second device's mirror into a 23505 → 'elsewhere' (it keeps logging locally). Discarding deletes
+  the mirrored row, and ids dropped here are never adopted back. Finish goes through the same
+  `save_workout` — idempotent by client id, so a retry never duplicates.
   A finished-but-unsent workout keeps `finishedAt` and retries on `online`. Only ticked sets are
   saved. Ticking a blank set copies the "Previous" value that was shown (`toggleSetDone`); a typed
   value is never overwritten. "Previous" comes from `last_performance`.

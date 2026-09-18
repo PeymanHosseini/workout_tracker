@@ -17,7 +17,7 @@ import { LOCALES } from '../lib/i18n';
 import { useT } from '../lib/i18n-context';
 import type { Exercise, LastPerformance, PreviousSet, Workout, WorkoutExercise, WorkoutSet } from '../lib/types';
 import type { WorkoutLibrary } from '../lib/use-workout-library';
-import type { WorkoutSessionApi } from '../lib/use-workout-session';
+import type { SyncState, WorkoutSessionApi } from '../lib/use-workout-session';
 import { Dropdown } from './Dropdown';
 import { ExerciseThumb, useCatalog } from './ExerciseThumb';
 import type { CatalogExercise } from '../lib/exercise-catalog';
@@ -125,6 +125,7 @@ export function ActiveWorkout({
               {session.backdated ? t('log.loggingFor', { date: startedLabel }) : t('workout.inProgress')}
             </p>
             <h1 className="mt-1 truncate text-xl font-bold tracking-tight">{workout.name}</h1>
+            <SyncLine state={api.syncState} />
           </div>
           <button
             type="button"
@@ -211,6 +212,20 @@ export function ActiveWorkout({
       <RestTimer api={api} />
     </div>
   );
+}
+
+/** Where the workout in progress stands with the server — quiet unless it matters. */
+function SyncLine({ state }: { state: SyncState }) {
+  const { t } = useT();
+  if (state === 'local' || state === 'saving') return null;
+  const tone =
+    state === 'synced'
+      ? 'text-zinc-500'
+      : state === 'offline'
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-blue-600 dark:text-blue-400';
+  const key = state === 'synced' ? 'sync.workoutSynced' : state === 'offline' ? 'sync.workoutOffline' : 'sync.workoutElsewhere';
+  return <p className={`mt-1 text-xs ${tone}`}>{t(key)}</p>;
 }
 
 function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {

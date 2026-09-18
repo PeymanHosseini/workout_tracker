@@ -103,6 +103,7 @@ export type WorkoutRow = {
         exercise_id: string;
         position: number;
         notes: string | null;
+        rest_seconds: number | null;
         workout_sets:
           | Array<{
               id: string;
@@ -134,7 +135,7 @@ export function rowToWorkout(row: WorkoutRow): Workout {
         id: e.id,
         exerciseId: e.exercise_id,
         notes: e.notes ?? '',
-        restSeconds: null,
+        restSeconds: e.rest_seconds,
         sets: [...(e.workout_sets ?? [])]
           .sort((a, b) => a.position - b.position)
           .map((s) => ({

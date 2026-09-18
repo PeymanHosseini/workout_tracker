@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { groupPreviousSets, type workoutToSave } from './calc';
+import { groupPreviousSets, type workoutToSave, type workoutToSync } from './calc';
 import type { Exercise, LastPerformance, Routine, Workout } from './types';
 import {
   rowToExercise,
@@ -27,8 +27,10 @@ export interface WorkoutStore {
   /** Create or replace a routine with its exercise list, atomically. */
   saveRoutine(routine: Routine, position: number): Promise<void>;
   deleteRoutine(id: string): Promise<void>;
-  /** Save a finished workout. Safe to retry: the same id replaces, never duplicates. */
+  /** Save a workout — finished, or in progress so another device can resume it. Retry-safe. */
   saveWorkout(payload: WorkoutPayload): Promise<void>;
+  /** The workout in progress on the account, if any. */
+  loadActiveWorkout(): Promise<Workout | null>;
   /** For each exercise, the completed sets from the last finished workout that had it. */
   lastPerformance(exerciseIds: string[], before?: string): Promise<Record<string, LastPerformance>>;
   /** Finished workouts, newest first. */
@@ -36,11 +38,25 @@ export interface WorkoutStore {
   deleteWorkout(id: string): Promise<void>;
 }
 
-export type WorkoutPayload = NonNullable<ReturnType<typeof workoutToSave>>;
+export type WorkoutPayload = NonNullable<ReturnType<typeof workoutToSave>> | ReturnType<typeof workoutToSync>;
+
+/** Carries the Postgres error code, so callers can tell a conflict from a dropped connection. */
+export class WorkoutStoreError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'WorkoutStoreError';
+  }
+}
+
+/** Another device already has a workout in progress (the one-unfinished-workout index). */
+export const CONFLICT = '23505';
 
 const EXERCISE_COLUMNS = 'id, name, muscle_group, equipment, catalog_id, archived_at';
 const WORKOUT_COLUMNS =
-  'id, routine_id, name, started_at, finished_at, notes, workout_exercises (id, exercise_id, position, notes, workout_sets (id, position, kind, weight_kg, reps, completed))';
+  'id, routine_id, name, started_at, finished_at, notes, workout_exercises (id, exercise_id, position, notes, rest_seconds, workout_sets (id, position, kind, weight_kg, reps, completed))';
 
 export function createSupabaseWorkoutStore(client: SupabaseClient, userId: string): WorkoutStore {
   return {
@@ -100,7 +116,20 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
 
     async saveWorkout(payload) {
       const { error } = await client.rpc('save_workout', { p_workout: payload });
-      if (error) throw new Error(error.message);
+      if (error) throw new WorkoutStoreError(error.message, error.code);
+    },
+
+    async loadActiveWorkout() {
+      const { data, error } = await client
+        .from('workouts')
+        .select(WORKOUT_COLUMNS)
+        .eq('user_id', userId)
+        .is('finished_at', null)
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new WorkoutStoreError(error.message, error.code);
+      return data ? rowToWorkout(data as WorkoutRow) : null;
     },
 
     async lastPerformance(exerciseIds, before) {

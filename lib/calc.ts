@@ -1078,6 +1078,36 @@ export function workoutToSave(workout: Workout, finishedAt: Date) {
   };
 }
 
+/**
+ * The workout in progress, as mirrored to the server so another device can pick it up: every set
+ * (ticked or not) and `finished_at` null. Finishing later replaces it with the ticked sets only.
+ */
+export function workoutToSync(workout: Workout) {
+  const clean = (value: string, rule: NumberRule) => {
+    const n = toNum(value);
+    return n !== null && withinRule(value, rule) ? n : null;
+  };
+  return {
+    id: workout.id,
+    routine_id: workout.routineId,
+    name: cleanName(workout.name) || 'Workout',
+    started_at: new Date(workout.startedAt).toISOString(),
+    finished_at: null,
+    notes: workout.notes.slice(0, NOTES_MAX),
+    exercises: workout.exercises.map((e) => ({
+      exercise_id: e.exerciseId,
+      notes: e.notes.slice(0, NOTES_MAX),
+      rest_seconds: e.restSeconds,
+      sets: e.sets.map((s) => ({
+        kind: s.kind,
+        weight_kg: clean(s.weightKg, SET_RULES.weightKg),
+        reps: clean(s.reps, SET_RULES.reps),
+        completed: s.completed,
+      })),
+    })),
+  };
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const str = (v: unknown, max = NOTES_MAX) => (typeof v === 'string' ? v.slice(0, max) : '');

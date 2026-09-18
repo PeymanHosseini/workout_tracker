@@ -6,6 +6,10 @@ import type { Language } from './types';
  * runtime rather than showing a raw key.
  */
 const en = {
+  'sync.workoutSynced': 'Saved to your account — you can carry on from another device',
+  'sync.workoutOffline': 'Kept on this device — it syncs when you’re back online',
+  'sync.workoutElsewhere': 'Another device has a workout running, so this one stays on this device until you finish it',
+  'workout.resumedElsewhere': 'Picked up the workout you started on another device',
   'day.logToday': "Log today's workout",
   'day.logPast': 'Log a workout for this day',
   'day.pickRoutine': 'Which routine did you do?',
@@ -358,6 +362,10 @@ export type TranslationKey = keyof typeof en;
 type Dictionary = Record<TranslationKey, string>;
 
 const de: Dictionary = {
+  'sync.workoutSynced': 'In deinem Konto gespeichert – du kannst auf einem anderen Gerät weitermachen',
+  'sync.workoutOffline': 'Auf diesem Gerät gespeichert – wird synchronisiert, sobald du wieder online bist',
+  'sync.workoutElsewhere': 'Auf einem anderen Gerät läuft ein Training – dieses bleibt bis zum Beenden auf diesem Gerät',
+  'workout.resumedElsewhere': 'Training von deinem anderen Gerät übernommen',
   'day.logToday': 'Heutiges Training eintragen',
   'day.logPast': 'Training für diesen Tag eintragen',
   'day.pickRoutine': 'Welche Routine war es?',
@@ -707,6 +715,10 @@ const de: Dictionary = {
 };
 
 const es: Dictionary = {
+  'sync.workoutSynced': 'Guardado en tu cuenta: puedes seguir desde otro dispositivo',
+  'sync.workoutOffline': 'Guardado en este dispositivo: se sincronizará cuando vuelvas a tener conexión',
+  'sync.workoutElsewhere': 'Otro dispositivo tiene un entreno en curso, así que este se queda aquí hasta que lo termines',
+  'workout.resumedElsewhere': 'Se ha recuperado el entreno que empezaste en otro dispositivo',
   'day.logToday': 'Registrar el entreno de hoy',
   'day.logPast': 'Registrar un entreno de este día',
   'day.pickRoutine': '¿Qué rutina hiciste?',
@@ -1056,6 +1068,10 @@ const es: Dictionary = {
 };
 
 const tr: Dictionary = {
+  'sync.workoutSynced': 'Hesabına kaydedildi — başka bir cihazdan devam edebilirsin',
+  'sync.workoutOffline': 'Bu cihazda tutuluyor — çevrimiçi olunca eşitlenecek',
+  'sync.workoutElsewhere': 'Başka bir cihazda süren bir antrenman var; bu, bitirene kadar bu cihazda kalır',
+  'workout.resumedElsewhere': 'Başka cihazda başladığın antrenman alındı',
   'day.logToday': 'Bugünkü antrenmanı kaydet',
   'day.logPast': 'Bu gün için antrenman kaydet',
   'day.pickRoutine': 'Hangi rutini yaptın?',
