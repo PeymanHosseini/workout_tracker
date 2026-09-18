@@ -315,7 +315,9 @@ export function WeekTab({
             button's label (Archive Week / Today) can move them. */}
         <div className="flex items-center gap-2 pb-2 pl-2 pr-1 pt-1">
           <h1
-            key={heading}
+            // Keyed by the week, not by the text: re-keying on a language change would replay
+            // the animation for no reason.
+            key={days[0]?.date ?? page}
             className="animate-fade-up min-w-0 flex-1 truncate text-base font-semibold tracking-tight first-letter:uppercase"
           >
             {heading}

@@ -127,6 +127,9 @@ function TrackerAppInner({
   const [glass, setGlass] = useState(false);
   const navRef = useRef<HTMLElement | null>(null);
   const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
+  // The highlight glides between tabs, but a language change only makes the labels a different
+  // width — gliding there reads as the tab bar twitching, so it snaps instead.
+  const [thumbGlides, setThumbGlides] = useState(true);
 
   const hasLoaded = useRef(false);
   // Until the user's data is in, render a placeholder: the defaults (first weekday, English,
@@ -192,17 +195,40 @@ function TrackerAppInner({
 
   // Slide the tab highlight to the active tab. Re-measured when labels change width
   // (switching language) or the header resizes.
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const measuredScreen = useRef<Tab | null>(null);
   useLayoutEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
+    let frame = 0;
     const measure = () => {
       const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-      if (active) setThumb({ left: active.offsetLeft, width: active.offsetWidth });
+      if (!active) return;
+      /*
+       * The highlight glides when you switch tabs — that's the point of it. A resize, or a
+       * language whose labels are a different width, isn't a move: it snaps for one frame and
+       * then the transition comes back, so the bar doesn't twitch on a settings change.
+       */
+      const tabChanged = measuredScreen.current !== null && measuredScreen.current !== screenRef.current;
+      measuredScreen.current = screenRef.current;
+      if (!tabChanged) {
+        setThumbGlides(false);
+        cancelAnimationFrame(frame);
+        // Two frames: one to paint the snap, one to restore the transition for the next move.
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => setThumbGlides(true));
+        });
+      }
+      setThumb({ left: active.offsetLeft, width: active.offsetWidth });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(nav);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [screen, language]);
 
   // Keep <html> in step with the chosen theme, and follow the device while on 'system'.
@@ -404,7 +430,11 @@ function TrackerAppInner({
         aria-hidden={settingsOpen || undefined}
       >
       <header data-scrolled={scrolled} className="chrome sticky top-0 z-40">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        {/*
+          Three columns rather than a flex row: the tabs sit in the middle one and stay put, so a
+          badge appearing on the left (or a longer name on the right) can't nudge them sideways.
+        */}
+        <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <span
               aria-hidden
@@ -437,7 +467,9 @@ function TrackerAppInner({
             {thumb && (
               <span
                 aria-hidden
-                className="thumb absolute inset-y-1 left-0 rounded-full transition-[transform,width] duration-500 ease-sheet"
+                className={`thumb absolute inset-y-1 left-0 rounded-full ${
+                  thumbGlides ? 'transition-[transform,width] duration-500 ease-sheet' : ''
+                }`}
                 style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
               />
             )}
@@ -453,7 +485,7 @@ function TrackerAppInner({
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2">
             {loaded && activeWorkout && screen !== 'workout' && (
               <WorkoutChip workout={activeWorkout} onOpen={() => showScreen('workout')} />
             )}

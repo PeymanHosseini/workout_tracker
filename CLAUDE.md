@@ -205,6 +205,10 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   utilities can't target `<html>` itself — set it with `html.dark { … }` in `globals.css`.
   Overscroll bounce is disabled (`overscroll-behavior-y: none`) so no flat band shows past the
   ends; the header (`.chrome`) is clear at the top and frosts via `data-scrolled` once you scroll.
+- **Nothing in the header may move on its own.** It's a three-column grid so the tabs stay centred
+  whatever appears beside them, the sync badge waits ~800ms before saying "Saving…" (a quick save
+  used to make it blink on every keystroke and every settings change), and the tab highlight only
+  glides when the tab changes — a resize or a different language snaps it.
 - Header + main sit inside `.app-page`, which scales/blurs back (`.is-behind`) while the settings
   panel is open. Anything `position: fixed` (the colour wash, the panel, toasts, dropdown lists)
   must stay **outside** it — a transformed ancestor re-anchors fixed positioning.
