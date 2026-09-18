@@ -73,7 +73,7 @@ export function Toast({ message, visible }: { message: string; visible: boolean 
     <div
       role="status"
       aria-live="polite"
-      className={`fixed bottom-6 right-6 z-50 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-50 shadow-xl dark:bg-zinc-100 dark:text-zinc-900 transition-all duration-300 ${
+      className={`fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 z-50 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-50 shadow-xl dark:bg-zinc-100 dark:text-zinc-900 transition-all duration-300 ${
         visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
       }`}
     >

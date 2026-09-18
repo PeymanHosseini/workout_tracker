@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TrackerStore } from './storage';
 import { diffRows, normalizeEntry, rowsToSnapshot, snapshotToRows } from './sync';
+import { withTimeout } from './with-timeout';
 import type { ArchivedWeekRow, ProfileRow, RowSet } from './sync';
 
 /**
@@ -41,7 +42,8 @@ export function createSupabaseStore(client: SupabaseClient, userId: string): Tra
     const delays = [300, 800, 2000];
     for (let attempt = 0; ; attempt++) {
       try {
-        return await readRows();
+        // Each attempt has its own deadline: offline, the request can otherwise hang for good.
+        return await withTimeout(readRows(), 'load');
       } catch (error) {
         if (attempt >= delays.length) throw error;
         await new Promise((resolve) => setTimeout(resolve, delays[attempt]));

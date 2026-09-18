@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { groupPreviousSets, type workoutToSave, type workoutToSync } from './calc';
 import type { Exercise, LastPerformance, Routine, Workout } from './types';
+import { withTimeout } from './with-timeout';
 import {
   rowToExercise,
   rowToRoutine,
@@ -61,15 +62,18 @@ const WORKOUT_COLUMNS =
 export function createSupabaseWorkoutStore(client: SupabaseClient, userId: string): WorkoutStore {
   return {
     async load() {
-      const [exercises, routines] = await Promise.all([
-        client.from('exercises').select(EXERCISE_COLUMNS).eq('user_id', userId).order('name'),
-        client
-          .from('routines')
-          .select(
-            'id, name, notes, position, created_at, routine_exercises (id, exercise_id, position, target_sets, rest_seconds, notes)',
-          )
-          .eq('user_id', userId),
-      ]);
+      const [exercises, routines] = await withTimeout(
+        Promise.all([
+          client.from('exercises').select(EXERCISE_COLUMNS).eq('user_id', userId).order('name'),
+          client
+            .from('routines')
+            .select(
+              'id, name, notes, position, created_at, routine_exercises (id, exercise_id, position, target_sets, rest_seconds, notes)',
+            )
+            .eq('user_id', userId),
+        ]),
+        'workout library',
+      );
       const failure = exercises.error ?? routines.error;
       if (failure) throw new Error(failure.message);
 
@@ -120,36 +124,46 @@ export function createSupabaseWorkoutStore(client: SupabaseClient, userId: strin
     },
 
     async loadActiveWorkout() {
-      const { data, error } = await client
-        .from('workouts')
-        .select(WORKOUT_COLUMNS)
-        .eq('user_id', userId)
-        .is('finished_at', null)
-        .order('started_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const { data, error } = await withTimeout(
+        Promise.resolve(
+          client
+            .from('workouts')
+            .select(WORKOUT_COLUMNS)
+            .eq('user_id', userId)
+            .is('finished_at', null)
+            .order('started_at', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        ),
+        'workout in progress',
+      );
       if (error) throw new WorkoutStoreError(error.message, error.code);
       return data ? rowToWorkout(data as WorkoutRow) : null;
     },
 
     async lastPerformance(exerciseIds, before) {
       if (!exerciseIds.length) return {};
-      const { data, error } = await client.rpc('last_performance', {
-        p_exercise_ids: exerciseIds,
-        p_before: before ?? null,
-      });
+      const { data, error } = await withTimeout(
+        Promise.resolve(client.rpc('last_performance', { p_exercise_ids: exerciseIds, p_before: before ?? null })),
+        'previous sets',
+      );
       if (error) throw new Error(error.message);
       return groupPreviousSets((data as Parameters<typeof groupPreviousSets>[0]) ?? []);
     },
 
     async listWorkouts({ limit }) {
-      const { data, error } = await client
-        .from('workouts')
-        .select(WORKOUT_COLUMNS)
-        .eq('user_id', userId)
-        .not('finished_at', 'is', null)
-        .order('started_at', { ascending: false })
-        .limit(limit);
+      const { data, error } = await withTimeout(
+        Promise.resolve(
+          client
+            .from('workouts')
+            .select(WORKOUT_COLUMNS)
+            .eq('user_id', userId)
+            .not('finished_at', 'is', null)
+            .order('started_at', { ascending: false })
+            .limit(limit),
+        ),
+        'workouts',
+      );
       if (error) throw new Error(error.message);
       return ((data as WorkoutRow[]) ?? []).map(rowToWorkout);
     },

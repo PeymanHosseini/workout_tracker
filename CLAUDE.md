@@ -7,7 +7,7 @@ Supabase (Postgres + email sign-in) behind it. The browser talks to Postgres dir
 security is what keeps accounts apart — and `localStorage` is the offline cache, plus the only home
 of the workout you're currently logging until it's mirrored.
 
-Planned work and its order: **[ROADMAP.md](ROADMAP.md)**. A plain-language tour of the app:
+Planned work and its order: **[ROADMAP.md](ROADMAP.md)**. Going live: **[DEPLOY.md](DEPLOY.md)**. A plain-language tour of the app:
 **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ## Commands
@@ -250,6 +250,23 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
      and blanks the rest (never "cleans" `-5` into `5`); day names and dates are validated too.
    - writes → `dayRowToEntry` holds back out-of-range values (e.g. weight "7" mid-typing), since
      the DB would refuse them and stall the sync.
+
+## Installed on a phone
+
+- `app/manifest.ts`, `public/sw.js`, `components/ServiceWorker.tsx` and `public/icons/*` (built by
+  `scripts/build-icons.mjs`) make the app installable from Safari. The worker registers **only in
+  production**, and `middleware.ts` must keep excluding the manifest, `sw.js`, `/icons` and
+  `/offline` — redirecting those to `/login` makes the app un-installable.
+- The worker never touches Supabase: the app has its own offline handling. It keeps the app's own
+  files, the page you're on (the page posts `{type:'prime'}` after every route change, because
+  signing in doesn't reload) and the exercise pictures (opaque responses, so `response.ok` is
+  false — check `response.type === 'opaque'` too). Cache lookups pass `ignoreVary: true`, since
+  Next varies its HTML on router headers.
+- **Every read has a deadline** (`lib/with-timeout.ts`): offline, the Supabase client can hang
+  instead of failing, which used to leave the app on its loading placeholder for good. Writes are
+  deliberately not wrapped — they're queued and retried.
+- `viewportFit: 'cover'` plus the safe-area padding in `globals.css` keeps the header, the rest
+  timer and toasts clear of the notch and the home indicator.
 
 ## Gotchas
 

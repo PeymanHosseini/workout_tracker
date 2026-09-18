@@ -40,6 +40,18 @@
   html.glass.dark {
     background-color: #06060a;
   }
+  /*
+   * Installed on a phone the app draws under the notch and the home indicator (viewportFit:
+   * 'cover'), so every edge that holds something tappable pads itself by the safe area.
+   */
+  .chrome > div {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-top: env(safe-area-inset-top);
+  }
+  main {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
   /* No rubber-band past the ends: it would reveal a flat band against the colourful page. */
   html,
   body {

@@ -11,7 +11,9 @@ export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
-    process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    // `||`, not `??`: an empty value (a hosted deploy that defines it but leaves it blank)
+    // must fall back to the public URL rather than become an invalid one.
+    process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookieOptions: { name: AUTH_COOKIE_NAME },
@@ -51,5 +53,12 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  /*
+   * Everything except the files a home-screen install needs before anyone signs in: the manifest,
+   * the service worker, the icons and the offline page. Redirecting those to /login would make the
+   * app un-installable and leave it with no offline shell.
+   */
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
 };

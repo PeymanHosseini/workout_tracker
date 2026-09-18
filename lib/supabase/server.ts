@@ -13,7 +13,9 @@ export function createClient() {
   const cookieStore = cookies();
 
   return createServerClient(
-    process.env.SUPABASE_INTERNAL_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    // `||`, not `??`: an empty value (a hosted deploy that defines it but leaves it blank)
+    // must fall back to the public URL rather than become an invalid one.
+    process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookieOptions: { name: AUTH_COOKIE_NAME },

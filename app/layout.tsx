@@ -1,9 +1,28 @@
 import './globals.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { ServiceWorker } from '../components/ServiceWorker';
 
 export const metadata: Metadata = {
   title: 'Fitness Tracker',
   description: 'Track nutrition, body weight and workouts.',
+  applicationName: 'Fitness Tracker',
+  // Added to the home screen on an iPhone: full screen, dark or light status bar to match.
+  appleWebApp: { capable: true, title: 'Fitness', statusBarStyle: 'default' },
+  icons: { apple: '/icons/apple-touch-icon.png' },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  // The page colour, so the status bar and the browser's chrome match the app in either theme.
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f3f4f9' },
+    { media: '(prefers-color-scheme: dark)', color: '#09090b' },
+  ],
+  // Draw under the notch and the home indicator; the safe-area padding in globals.css keeps
+  // anything tappable clear of them.
+  viewportFit: 'cover',
+  width: 'device-width',
+  initialScale: 1,
 };
 
 /**
@@ -26,7 +45,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }

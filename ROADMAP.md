@@ -25,7 +25,8 @@ date, TDEE from intake vs the scale, four languages, light/dark/glass, accounts,
 | 7* | Training progress, exercise pictures, Nutrition rename | `5b68a20` |
 | — | Week strip, day panel, logging a forgotten session | `3cae579` |
 | 6 | Mirror the workout in progress → resume on another device | `b50dc25` |
-| 8 | Warm-up/drop/failure sets, per-exercise notes, reorder | this branch |
+| 8 | Warm-up/drop/failure sets, per-exercise notes, reorder | `bd60398` |
+| 10a | Installable on a phone: icons, manifest, offline shell | this branch |
 
 \* Step 7 (per-exercise progress) mostly arrived early with the Training charts; only the
 personal-records list is still open.
@@ -44,20 +45,19 @@ personal-records list is still open.
 
 ### 10. Put it online
 
-Nothing runs anywhere but this Mac. Before anything else can happen: a hosted Supabase project,
-`supabase db push` for the migrations, the app on Vercel, and the two environment values swapped.
-Cheap: both free tiers cover a handful of people.
+The app side is ready — icons, manifest, offline shell, safe-area layout, and reads that give up
+rather than hang with no signal. What's left needs accounts: a hosted Supabase project, this repo
+on GitHub, and a Vercel deploy. Step by step in **[DEPLOY.md](DEPLOY.md)**. Both free tiers cover a
+handful of people; sign-in email needs its own SMTP before friends join.
 
-### 11. On the iPhone
+### 11. Further on the iPhone
 
-Three routes, in order of effort — see the notes in [Notes on scale](#notes-on-scale) for costs.
+Installing from Safari works as soon as it's deployed (DEPLOY.md, §3). Beyond that:
 
-1. **Add to Home Screen (PWA)** — needs icons, a web manifest and a service worker. No Apple
-   account, no review, works for friends the day it's deployed.
-2. **Capacitor wrapper** — the same app inside a real iOS shell, TestFlight for friends, the App
+1. **Capacitor wrapper** — the same app inside a real iOS shell, TestFlight for friends, the App
    Store when it's worth it. Needs the Apple Developer Program ($99/year) and an app that doesn't
    read as "just a website": offline, notifications, home-screen polish.
-3. **Native (React Native / Expo)** — only for what a web view can't do: background rest timers,
+2. **Native (React Native / Expo)** — only for what a web view can't do: background rest timers,
    Apple Watch, Health. `lib/` is pure TypeScript with no React or browser code precisely so the
    maths and sync could move across; the screens would be rebuilt.
 

@@ -511,7 +511,7 @@ function RestTimer({ api }: { api: WorkoutSessionApi }) {
   const progress = total > 0 ? Math.min(1, remaining / total) : 0;
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4" role="timer" aria-live="off">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4" role="timer" aria-live="off">
       <div
         className={`popover pointer-events-auto w-full max-w-md animate-fade-up overflow-hidden rounded-2xl border shadow-xl ${
           over ? 'ring-2 ring-emerald-500' : ''
