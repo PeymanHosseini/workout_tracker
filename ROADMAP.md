@@ -34,13 +34,7 @@ personal-records list is still open.
 
 ## Next
 
-### 9. Bring Hevy's history in
-
-A CSV export from Hevy, mapped onto this schema: match exercise names to the catalogue, ask about
-the ones that don't match, and skip workouts that are already there. Not urgent — Hevy is still
-running alongside as a second opinion — but it's what makes this app the only one needed.
-
-### 10. Gym ergonomics
+### 9. Gym ergonomics
 
 - **Supersets** — group exercises so the rest timer treats them as one round.
 - **Plate calculator** — "100 kg" → what to hang on the bar, per side.
@@ -48,13 +42,13 @@ running alongside as a second opinion — but it's what makes this app the only 
   volume per exercise, and a nudge when one falls.
 - **Drag to reorder** instead of the up/down arrows.
 
-### 11. Put it online
+### 10. Put it online
 
 Nothing runs anywhere but this Mac. Before anything else can happen: a hosted Supabase project,
 `supabase db push` for the migrations, the app on Vercel, and the two environment values swapped.
 Cheap: both free tiers cover a handful of people.
 
-### 12. On the iPhone
+### 11. On the iPhone
 
 Three routes, in order of effort — see the notes in [Notes on scale](#notes-on-scale) for costs.
 
@@ -67,7 +61,7 @@ Three routes, in order of effort — see the notes in [Notes on scale](#notes-on
    Apple Watch, Health. `lib/` is pure TypeScript with no React or browser code precisely so the
    maths and sync could move across; the screens would be rebuilt.
 
-### 13. Before anyone else signs up
+### 12. Before anyone else signs up
 
 - Rate limiting on sign-in, a privacy policy, and account deletion (Apple requires the last one).
 - Automated tests around `lib/calc.ts` — it's pure and easy to test, and nothing enforces it today.
@@ -77,6 +71,9 @@ Three routes, in order of effort — see the notes in [Notes on scale](#notes-on
 
 ## Ideas, unscheduled
 
+- **Hevy CSV import** — match exercise names to the catalogue, ask about the ones that don't, skip
+  workouts already logged. Shelved on 18 Sep 2026: not wanted for now, and Hevy is still running
+  alongside as a second opinion.
 - **Body measurements** (waist, chest) alongside weight.
 - **A weekly review**: what the training and the deficit did to each other.
 - **Programmes** — routines in a planned week, not just a list.
