@@ -128,6 +128,10 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   `archiveViewMode` is still stored for compatibility but no longer shown.
 - Archived days are editable in place (`updateArchivedDay`), which recomputes that week's averages
   but keeps its `id`, `archivedAt`, `weekStart`/`weekEnd`. Date and day name are not editable.
+- The calendar dot shows **how much** of a day is logged (`dayFill`): solid = every daily number
+  is in, a ring = started but something's blank, nothing = untouched. A weigh-in never counts
+  towards "complete" (it's optional by design), but a weigh-in alone still counts as started, and
+  the day editor names what's missing (`missingFields`).
 - A **goal** is `{ targetWeight, weeklyRate }` (raw strings, blank = not set). `goalProgress`
   reports where the cut stands; the measured rate comes from `weightSlopePerWeek`, a least-squares
   fit over the last 28 days of weigh-ins, and "now" is the 7-day moving average.

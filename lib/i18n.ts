@@ -6,6 +6,14 @@ import type { Language } from './types';
  * runtime rather than showing a raw key.
  */
 const en = {
+  'week.dayComplete': 'fully logged',
+  'week.dayPartial': 'partly logged',
+  'week.stillEmpty': 'Still empty: {fields}',
+  'fieldShort.burn': 'Burn',
+  'fieldShort.eat': 'Eat',
+  'fieldShort.carb': 'Carbs',
+  'fieldShort.fat': 'Fat',
+  'fieldShort.protein': 'Protein',
   'log.note': 'Note',
   'log.notePlaceholder': 'Belt from set 3, elbow felt fine…',
   'log.setOptions': 'Set {set}: type and options',
@@ -370,6 +378,14 @@ export type TranslationKey = keyof typeof en;
 type Dictionary = Record<TranslationKey, string>;
 
 const de: Dictionary = {
+  'week.dayComplete': 'vollständig erfasst',
+  'week.dayPartial': 'teilweise erfasst',
+  'week.stillEmpty': 'Noch offen: {fields}',
+  'fieldShort.burn': 'Verbrauch',
+  'fieldShort.eat': 'Gegessen',
+  'fieldShort.carb': 'Kohlenhydrate',
+  'fieldShort.fat': 'Fett',
+  'fieldShort.protein': 'Protein',
   'log.note': 'Notiz',
   'log.notePlaceholder': 'Ab Satz 3 mit Gürtel, Ellbogen okay…',
   'log.setOptions': 'Satz {set}: Art und Optionen',
@@ -731,6 +747,14 @@ const de: Dictionary = {
 };
 
 const es: Dictionary = {
+  'week.dayComplete': 'registrado por completo',
+  'week.dayPartial': 'registrado en parte',
+  'week.stillEmpty': 'Aún vacío: {fields}',
+  'fieldShort.burn': 'Gasto',
+  'fieldShort.eat': 'Ingesta',
+  'fieldShort.carb': 'Carbohidratos',
+  'fieldShort.fat': 'Grasa',
+  'fieldShort.protein': 'Proteína',
   'log.note': 'Nota',
   'log.notePlaceholder': 'Cinturón desde la serie 3, el codo bien…',
   'log.setOptions': 'Serie {set}: tipo y opciones',
@@ -1092,6 +1116,14 @@ const es: Dictionary = {
 };
 
 const tr: Dictionary = {
+  'week.dayComplete': 'tamamen kaydedildi',
+  'week.dayPartial': 'kısmen kaydedildi',
+  'week.stillEmpty': 'Hâlâ boş: {fields}',
+  'fieldShort.burn': 'Yakılan',
+  'fieldShort.eat': 'Alınan',
+  'fieldShort.carb': 'Karbonhidrat',
+  'fieldShort.fat': 'Yağ',
+  'fieldShort.protein': 'Protein',
   'log.note': 'Not',
   'log.notePlaceholder': '3. setten sonra kemer, dirsek iyiydi…',
   'log.setOptions': '{set}. set: tür ve seçenekler',

@@ -13,6 +13,7 @@ import {
   MUSCLE_GROUPS,
   NAME_MAX,
   NOTES_MAX,
+  NUMERIC_FIELDS,
   REST_OPTIONS,
   SET_KINDS,
   SET_RULES,
@@ -729,6 +730,26 @@ export function parseStoredData(raw: unknown): StoredData | null {
 }
 
 /** True when the row holds at least one logged value (a date alone doesn't count). */
+/**
+ * How much of a day is filled in, for the dot on the calendar: `complete` means every daily
+ * number is there, `partial` means the day was started and something is still blank.
+ *
+ * A weigh-in doesn't count towards `total`: you weigh in when you feel like it (invariant 5), so
+ * a missing weight must never make a day look unfinished — though a day with *only* a weigh-in is
+ * still `partial`, because the day itself hasn't been logged.
+ */
+export function dayFill(row: DayRow): { filled: number; total: number; state: 'empty' | 'partial' | 'complete' } {
+  const filled = NUMERIC_FIELDS.filter((field) => row[field].trim() !== '').length;
+  const total = NUMERIC_FIELDS.length;
+  const state = filled === total ? 'complete' : filled > 0 || row.weight.trim() ? 'partial' : 'empty';
+  return { filled, total, state };
+}
+
+/** The daily numbers still blank on a day that was started. */
+export function missingFields(row: DayRow) {
+  return NUMERIC_FIELDS.filter((field) => row[field].trim() === '');
+}
+
 export function rowHasValues(row: DayRow): boolean {
   return Boolean(
     row.burn.trim() || row.eat.trim() || row.protein.trim() || row.carb.trim() || row.fat.trim() || row.weight.trim(),

@@ -1,7 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHART_COLORS, FIELD_RULES, NUMERIC_FIELDS, type NumberRule } from '../lib/constants';
 import { NumberInput } from './NumberInput';
-import { fmt, fmtDate, rowHasValues, todayISO, toNum, weekMonthLabel, weekSummary, withinRule } from '../lib/calc';
+import {
+  dayFill,
+  fmt,
+  fmtDate,
+  missingFields,
+  rowHasValues,
+  todayISO,
+  toNum,
+  weekMonthLabel,
+  weekSummary,
+  withinRule,
+} from '../lib/calc';
 import type { CalendarDay, DayPatch, DayRow } from '../lib/types';
 import { useT } from '../lib/i18n-context';
 import { LOCALES, type Translate } from '../lib/i18n';
@@ -100,7 +111,7 @@ function Field({
 
 /** Inputs for one day: calories, then macros, then an optional weigh-in. */
 function DayEditor({ row, onChange }: { row: DayRow; onChange: (field: EntryField, value: string) => void }) {
-  const { t } = useT();
+  const { t, language } = useT();
   // Weigh-ins are occasional, so the field stays out of the way until asked for.
   const [showWeight, setShowWeight] = useState(row.weight !== '');
 
@@ -115,8 +126,23 @@ function DayEditor({ row, onChange }: { row: DayRow; onChange: (field: EntryFiel
     />
   );
 
+  // Named, not just counted: "Carbs and Fat" is easier to act on than "2 left".
+  const missing = missingFields(row);
+  const started = missing.length < NUMERIC_FIELDS.length;
+
   return (
     <div className="space-y-4">
+      {started && missing.length > 0 && (
+        <p className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
+          <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full border border-amber-500" />
+          {t('week.stillEmpty', {
+            fields: new Intl.ListFormat(LOCALES[language], { style: 'long', type: 'conjunction' }).format(
+              missing.map((field) => t(`fieldShort.${field}`)),
+            ),
+          })}
+        </p>
+      )}
+
       <div>
         <p className="mb-2 text-xs font-medium text-zinc-500">{t('week.calories')}</p>
         <div className="grid grid-cols-2 gap-3">{CALORIE_FIELDS.map(field)}</div>
@@ -389,7 +415,7 @@ export function WeekTab({
                 const isSelected = i === selected;
                 const isToday = day.date !== '' && day.date === today;
                 const tracked = day.row !== null;
-                const logged = day.row ? rowHasValues(day.row) : false;
+                const fill = day.row ? dayFill(day.row).state : 'empty';
                 const dateNumber = day.date ? Number(day.date.slice(8, 10)) : '·';
                 return (
                   <button
@@ -401,7 +427,9 @@ export function WeekTab({
                       setShowTable(false);
                     }}
                     aria-pressed={p === page && isSelected}
-                    aria-label={`${t(`day.${day.day}`)} ${fmtDate(day.date)}`}
+                    aria-label={`${t(`day.${day.day}`)} ${fmtDate(day.date)}${
+                      fill === 'empty' ? '' : ` · ${t(fill === 'complete' ? 'week.dayComplete' : 'week.dayPartial')}`
+                    }`}
                     className={`relative z-10 flex flex-col items-center gap-1 rounded-xl py-2 transition-colors duration-300 ${
                       isSelected
                         ? 'text-white'
@@ -418,10 +446,19 @@ export function WeekTab({
                     >
                       {dateNumber}
                     </span>
+                    {/* Solid once the day is complete; a ring while something is still blank. */}
                     <span
                       aria-hidden
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        logged ? (isSelected ? 'bg-white' : 'bg-emerald-500') : 'bg-transparent'
+                      className={`h-1.5 w-1.5 rounded-full border ${
+                        fill === 'complete'
+                          ? isSelected
+                            ? 'border-white bg-white'
+                            : 'border-emerald-500 bg-emerald-500'
+                          : fill === 'partial'
+                            ? isSelected
+                              ? 'border-white bg-transparent'
+                              : 'border-amber-500 bg-transparent'
+                            : 'border-transparent bg-transparent'
                       }`}
                     />
                   </button>
