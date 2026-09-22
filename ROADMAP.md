@@ -26,7 +26,8 @@ date, TDEE from intake vs the scale, four languages, light/dark/glass, accounts,
 | — | Week strip, day panel, logging a forgotten session | `3cae579` |
 | 6 | Mirror the workout in progress → resume on another device | `b50dc25` |
 | 8 | Warm-up/drop/failure sets, per-exercise notes, reorder | `bd60398` |
-| 10a | Installable on a phone: icons, manifest, offline shell | this branch |
+| 10a | Installable on a phone: icons, manifest, offline shell | `15e61af` |
+| 10b | Deployed on Vercel + hosted Supabase | 22 Sep 2026 |
 
 \* Step 7 (per-exercise progress) mostly arrived early with the Training charts; only the
 personal-records list is still open.
@@ -43,12 +44,12 @@ personal-records list is still open.
   volume per exercise, and a nudge when one falls.
 - **Drag to reorder** instead of the up/down arrows.
 
-### 10. Put it online
+### ~~10. Put it online~~ — done, 22 Sep 2026
 
-The app side is ready — icons, manifest, offline shell, safe-area layout, and reads that give up
-rather than hang with no signal. What's left needs accounts: a hosted Supabase project, this repo
-on GitHub, and a Vercel deploy. Step by step in **[DEPLOY.md](DEPLOY.md)**. Both free tiers cover a
-handful of people; sign-in email needs its own SMTP before friends join.
+Live at <https://workout-tracker-mu-lac.vercel.app>: Vercel serves the app, Supabase project
+`uhxbkjvogxxwdbtapmds` holds the data, and the schema was pushed with `supabase db push`. Still
+open before anyone else joins: **its own SMTP sender** (the built-in one is rate-limited to a few
+emails an hour) and the items in §12.
 
 ### 11. Further on the iPhone
 

@@ -20,6 +20,16 @@ npm run lint     # next lint (ESLint not yet configured — will prompt)
 npx tsc --noEmit # typecheck only
 ```
 
+### Hosted (production)
+
+The app is live at <https://workout-tracker-mu-lac.vercel.app>, served by Vercel from `main` on
+<https://github.com/PeymanHosseini/workout_tracker>, against Supabase project
+`uhxbkjvogxxwdbtapmds`. Vercel holds `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+(never `SUPABASE_INTERNAL_URL`, which is Docker-only). Schema changes reach it with
+`npx supabase db push` — the CLI is linked, so a new migration file is all it takes. Supabase's
+**Authentication → URL Configuration** needs full `https://` addresses or the emailed sign-in link
+fails with `requested path is invalid`. See [DEPLOY.md](DEPLOY.md).
+
 ### Local Supabase (auth + Postgres)
 
 ```bash

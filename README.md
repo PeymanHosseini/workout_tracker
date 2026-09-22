@@ -30,8 +30,9 @@ until the real name is chosen; the repo and the saved-data keys still say `cut-t
 
 Stack: Next.js 14 (App Router) · TypeScript · Tailwind · Recharts · Supabase (Postgres + auth).
 
-Installable: once deployed, Safari's **Add to Home Screen** gives it an icon, a full-screen window
-and an offline shell — see **[DEPLOY.md](DEPLOY.md)**.
+Live at <https://workout-tracker-mu-lac.vercel.app> (Vercel + hosted Supabase). On an iPhone,
+Safari's **Add to Home Screen** gives it an icon, a full-screen window and an offline shell — how
+it was set up, and how to fix it when it breaks, is in **[DEPLOY.md](DEPLOY.md)**.
 
 **New to the code? Read [ARCHITECTURE.md](ARCHITECTURE.md)** — it explains each layer, how data
 flows, and where to look when something breaks.

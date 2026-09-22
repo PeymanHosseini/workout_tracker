@@ -1,10 +1,33 @@
 # Putting it online, and on your phone
 
+**Live:** <https://workout-tracker-mu-lac.vercel.app> · database `uhxbkjvogxxwdbtapmds` (Supabase,
+eu-west-1) · code <https://github.com/PeymanHosseini/workout_tracker>
+
 The app is built to be installed from the browser: once it's deployed, Safari's **Add to Home
 Screen** gives it an icon, a full-screen window and an offline shell. No Apple account, no App
 Store, no review.
 
 Everything below is done once, takes about an hour, and costs nothing at this size.
+
+---
+
+## What these two services are
+
+The app is one thing split across two hosts, because they do different jobs:
+
+- **Vercel serves the app** — the pages, the JavaScript, the icons. Every push to `main` builds it
+  again and publishes it. It holds no data of yours; wipe it and nothing is lost but the address.
+- **Supabase is the database and the sign-in** — your days, weights, routines and workouts, plus
+  the emails with the six-digit code. It's a hosted Postgres with an HTTP API in front, so the app
+  in your browser talks to it directly.
+
+They're connected by two values (§1.3) that Vercel hands the app at build time: *where* the
+database is, and a public key that lets a signed-out visitor do nothing but ask to sign in. Who
+may read or write each row is decided inside the database (§ RLS in ARCHITECTURE.md), not by the
+app — which is why the browser is allowed to talk to it directly.
+
+Locally, `npx supabase start` runs the same Postgres and sign-in service in Docker, so development
+never touches the hosted copy.
 
 ---
 
@@ -69,7 +92,18 @@ Everything below is done once, takes about an hour, and costs nothing at this si
 ## 3. Point sign-in at the deployed app (Supabase again)
 
 1. **Authentication → URL Configuration**: set the site URL to the address from §2.4 and add it to
-   the redirect list. Without this the emailed sign-in link bounces.
+   the redirect list.
+
+   **Write full addresses, with `https://`.** `workout-tracker-mu-lac.vercel.app` is not a URL as
+   far as Supabase is concerned, and the sign-in link then fails with
+   `{"error":"requested path is invalid"}`:
+
+   | Field | Value |
+   | --- | --- |
+   | Site URL | `https://workout-tracker-mu-lac.vercel.app` |
+   | Redirect URLs | `https://workout-tracker-mu-lac.vercel.app/**` |
+
+   Add `http://localhost:3000/**` to the redirect list too, so local sign-in keeps working.
 2. **Authentication → Emails**: paste the subject and body from `supabase/config.toml` and
    `supabase/templates/magic_link.html`, so the email matches the app and carries the code.
 3. **Sign-in email:** Supabase's built-in sender is rate-limited and meant for testing. Before your
@@ -99,7 +133,19 @@ cache if the app goes unused for weeks — harmless here, since everything is on
 
 ---
 
-## 5. Worth checking after the first deploy
+## 5. When something goes wrong
+
+| What you see | What it means | Fix |
+| --- | --- | --- |
+| `{"error":"requested path is invalid"}` after clicking the email link | Site URL / redirect URL isn't a full address | Put `https://` in front of both (§3.1) |
+| The sign-in code never arrives | Supabase's built-in sender is rate-limited to a few an hour | Wait, or add your own SMTP (§3.3) |
+| Signed in, but the app is empty and won't save | The app can't reach the database | Check the two environment variables on Vercel (§2.3), then redeploy |
+| "Failed to fetch" in the browser console | Same as above, usually a typo in the Supabase URL | §2.3 |
+| The deploy fails on Vercel | Usually a type error — the build runs `tsc` | Run `npx tsc --noEmit` locally, fix, push again |
+
+---
+
+## 6. Worth checking after the first deploy
 
 - Sign in on a phone, log a set, close the app, reopen it — the workout should still be there.
 - Turn on airplane mode and open the app — it should load and keep logging.
@@ -109,7 +155,7 @@ cache if the app goes unused for weeks — harmless here, since everything is on
 
 ---
 
-## 6. When you outgrow the free tiers
+## 7. When you outgrow the free tiers
 
 Supabase Pro (~$25/month) and Vercel Pro (~$20/month) cover a couple of thousand people for an app
 this size; see the table in [ROADMAP.md](ROADMAP.md). Before opening it up more widely: database
