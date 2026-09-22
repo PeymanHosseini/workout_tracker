@@ -418,3 +418,65 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# ── The hosted project ────────────────────────────────────────────────────
+#
+# Everything above configures the local stack. This block is what `supabase config push` applies
+# to the deployed project, so its auth settings live here rather than in dashboard clicks.
+#
+# Site URL and redirects must be full addresses: without the scheme, the emailed link fails with
+# `{"error":"requested path is invalid"}`.
+[remotes.production]
+project_id = "uhxbkjvogxxwdbtapmds"
+
+[remotes.production.auth]
+site_url = "https://workout-tracker-mu-lac.vercel.app"
+additional_redirect_urls = [
+  "https://workout-tracker-mu-lac.vercel.app/**",
+  "http://localhost:3000/**",
+]
+
+# Kept as the project already has them, so a push doesn't quietly turn features off.
+[remotes.production.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[remotes.production.auth.email]
+# Confirmation stays on, as the project has it.
+enable_confirmations = true
+# The sign-in screen asks for one code; six digits is what it's laid out for.
+otp_length = 6
+otp_expiry = 3600
+# One email per minute per address: enough to retry, slow enough to be no use to anyone else.
+max_frequency = "1m0s"
+
+# Pinned to what the project already has, so a push can't change them by accident: `config push`
+# applies the whole file, not just the auth bits. (SMS isn't pinned — the project has Twilio
+# switched on by default with no credentials, and this app never sends one.)
+[remotes.production.auth.email.template.invite]
+subject = "You've been invited"
+
+[remotes.production.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.production.storage]
+[remotes.production.storage.analytics]
+enabled = true
+[remotes.production.storage.image_transformation]
+enabled = true
+
+# Supabase's built-in sender allows only a couple of emails an hour ("Email rate limit exceeded").
+# Fill this in with your own sender before anyone else signs in, and keep the password in the
+# environment — never in this file:
+#
+#   SUPABASE_AUTH_SMTP_PASS=... npx supabase config push
+#
+# [remotes.production.auth.email.smtp]
+# enabled = true
+# host = "smtp-relay.brevo.com"
+# port = 587
+# user = "your-brevo-login"
+# pass = "env(SUPABASE_AUTH_SMTP_PASS)"
+# admin_email = "you@example.com"
+# sender_name = "Fitness Tracker"
