@@ -34,8 +34,16 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
   const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/auth');
+
+  // Some email templates send the link to the site root carrying `?code=`; that's a sign-in to
+  // finish, not a visit to the app.
+  if (pathname === '/' && searchParams.has('code')) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/auth/confirm';
+    return NextResponse.redirect(url);
+  }
 
   if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();

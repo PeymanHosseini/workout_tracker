@@ -159,6 +159,7 @@ cache if the app goes unused for weeks — harmless here, since everything is on
 | --- | --- | --- |
 | `{"error":"requested path is invalid"}` after clicking the email link | Site URL / redirect URL isn't a full address | Put `https://` in front of both (§3.1) |
 | `Email rate limit exceeded`, or no code arrives | The built-in sender allows ~2 an hour | Wait an hour, or add your own SMTP (§3.3) |
+| Clicking the email link lands back on sign-in with a notice | The link is single use, and mail scanners follow it first | Type the code from the same email instead — it isn't consumed by scanners |
 | The code is longer than the app suggests | The project's OTP length (8 by default) differs from the app's wording | The app accepts any length; set `otp_length` with a config push (§3.4) to make it six |
 | Signed in, but the app is empty and won't save | The app can't reach the database | Check the two environment variables on Vercel (§2.3), then redeploy |
 | "Failed to fetch" in the browser console | Same as above, usually a typo in the Supabase URL | §2.3 |

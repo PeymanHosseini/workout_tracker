@@ -9,7 +9,7 @@
  * What it does: keep the app's own files and the exercise pictures, so opening the app in a gym
  * basement works.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `shell-${VERSION}`;
 const IMAGES = `images-${VERSION}`;
 const MAX_IMAGES = 120;
@@ -61,6 +61,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  // Extensions issue their own requests through the page (chrome-extension://…), and the Cache
+  // API refuses to store those schemes.
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   const sameOrigin = url.origin === self.location.origin;
 
   // Exercise pictures from the CDN: keep them once seen.

@@ -6,6 +6,7 @@ import type { Language } from './types';
  * runtime rather than showing a raw key.
  */
 const en = {
+  'login.linkFailed': "That link didn't work — it only works once, and mail scanners often open it first. Enter the code from the email, or send a new one.",
   'week.dayComplete': 'fully logged',
   'week.dayPartial': 'partly logged',
   'week.stillEmpty': 'Still empty: {fields}',
@@ -378,6 +379,7 @@ export type TranslationKey = keyof typeof en;
 type Dictionary = Record<TranslationKey, string>;
 
 const de: Dictionary = {
+  'login.linkFailed': 'Dieser Link hat nicht funktioniert – er gilt nur einmal, und Mail-Scanner öffnen ihn oft zuerst. Gib den Code aus der E-Mail ein oder fordere einen neuen an.',
   'week.dayComplete': 'vollständig erfasst',
   'week.dayPartial': 'teilweise erfasst',
   'week.stillEmpty': 'Noch offen: {fields}',
@@ -747,6 +749,7 @@ const de: Dictionary = {
 };
 
 const es: Dictionary = {
+  'login.linkFailed': 'Ese enlace no funcionó: solo sirve una vez y los filtros de correo suelen abrirlo antes. Introduce el código del email o pide uno nuevo.',
   'week.dayComplete': 'registrado por completo',
   'week.dayPartial': 'registrado en parte',
   'week.stillEmpty': 'Aún vacío: {fields}',
@@ -1116,6 +1119,7 @@ const es: Dictionary = {
 };
 
 const tr: Dictionary = {
+  'login.linkFailed': 'Bu bağlantı çalışmadı — yalnızca bir kez geçerli ve posta tarayıcıları çoğu zaman onu önce açar. E-postadaki kodu gir ya da yenisini iste.',
   'week.dayComplete': 'tamamen kaydedildi',
   'week.dayPartial': 'kısmen kaydedildi',
   'week.stillEmpty': 'Hâlâ boş: {fields}',

@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Fitness', statusBarStyle: 'default' },
   icons: { apple: '/icons/apple-touch-icon.png' },
   formatDetection: { telephone: false },
+  // Chrome deprecated the apple-prefixed one that `appleWebApp` emits; both are needed for now.
+  other: { 'mobile-web-app-capable': 'yes' },
 };
 
 export const viewport: Viewport = {

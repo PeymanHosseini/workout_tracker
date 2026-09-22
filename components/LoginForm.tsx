@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '../lib/supabase/client';
 import { browserLanguage } from '../lib/i18n-context';
 import { translator } from '../lib/i18n';
@@ -16,6 +16,7 @@ const inputClass =
  */
 export function LoginForm() {
   const router = useRouter();
+  const linkFailed = useSearchParams().get('error') === 'link';
   // No profile exists before sign-in, so follow the browser's language.
   const [t, setT] = useState(() => translator('en'));
   useEffect(() => setT(() => translator(browserLanguage())), []);
@@ -115,6 +116,9 @@ export function LoginForm() {
           </label>
         )}
 
+        {!error && linkFailed && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">{t('login.linkFailed')}</p>
+        )}
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <Btn type="submit" variant="primary" disabled={busy} className="w-full justify-center">
