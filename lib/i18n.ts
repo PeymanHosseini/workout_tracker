@@ -338,7 +338,7 @@ const en = {
   'backup.action': 'Export backup',
 
   'login.tagline': 'Sign in with your email to reach your data.',
-  'login.sent': 'A sign-in code was sent to {email}.',
+  'login.sent': 'A sign-in code was sent to {email}',
   'login.devNotice': 'Local development sends no real email. Read the code at',
   'login.email': 'Email',
   'login.code': 'Sign-in code',
@@ -710,7 +710,7 @@ const de: Dictionary = {
   'backup.action': 'Sicherung exportieren',
 
   'login.tagline': 'Melde dich mit deiner E-Mail an, um an deine Daten zu kommen.',
-  'login.sent': 'Ein Anmeldecode wurde an {email} gesendet.',
+  'login.sent': 'Ein Anmeldecode wurde an {email} gesendet',
   'login.devNotice': 'Lokal wird keine echte E-Mail versendet. Den Code findest du unter',
   'login.email': 'E-Mail',
   'login.code': 'Anmeldecode',
@@ -1079,7 +1079,7 @@ const es: Dictionary = {
   'backup.action': 'Exportar copia',
 
   'login.tagline': 'Inicia sesión con tu correo para acceder a tus datos.',
-  'login.sent': 'Se envió un código de acceso a {email}.',
+  'login.sent': 'Se envió un código de acceso a {email}',
   'login.devNotice': 'En local no se envía ningún correo real. Lee el código en',
   'login.email': 'Correo',
   'login.code': 'Código de acceso',
@@ -1448,7 +1448,7 @@ const tr: Dictionary = {
   'backup.action': 'Yedeği dışa aktar',
 
   'login.tagline': 'Verilerine ulaşmak için e-postanla giriş yap.',
-  'login.sent': '{email} adresine bir giriş kodu gönderildi.',
+  'login.sent': '{email} adresine bir giriş kodu gönderildi',
   'login.devNotice': 'Yerelde gerçek e-posta gönderilmez. Kodu şurada oku:',
   'login.email': 'E-posta',
   'login.code': 'Giriş kodu',
