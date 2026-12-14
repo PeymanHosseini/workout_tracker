@@ -19,6 +19,8 @@ import {
   sortHistoryByDate,
   summaryToArchivedWeek,
   toISODate,
+  rollWeekForward,
+  todayISO,
   uid,
   updateArchivedDay,
 } from '../lib/calc';
@@ -233,6 +235,21 @@ function TrackerAppInner({
     },
     [store, applyLoaded],
   );
+
+  /*
+   * Keep the live week on today. When the app opens (or comes back) in a later week, the weeks
+   * it missed are archived — empty ones too, so their days stay editable — and today's week
+   * starts. No more pressing Archive Week, which refused an empty week and left you stuck.
+   * Then re-read, so days already imported for the new week show up.
+   */
+  useEffect(() => {
+    if (!loaded || loadFailed.current) return;
+    const rolled = rollWeekForward(week, weekStartDay, todayISO(), uid, new Date().toISOString());
+    if (!rolled) return;
+    if (rolled.archived.length) setHistory((prev) => mergeHistory(prev, rolled.archived));
+    setWeek(rolled.week);
+    window.setTimeout(() => refresh(), 0);
+  }, [loaded, week, weekStartDay, refresh]);
 
   useEffect(() => {
     const onVisible = () => {
