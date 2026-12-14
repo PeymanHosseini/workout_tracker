@@ -12,6 +12,10 @@
  * 2. Our own simple shape, for an iOS Shortcut or a future native app:
  *      { "days": [ { "date": "2026-12-13", "activeKcal": 281, "dietaryKcal": 2210,
  *                    "basalKcal": 1470, "protein": 160, "carb": 210, "fat": 70, "weight": 75.5 } ] }
+ *    or one day on its own, flat — far easier to build in Shortcuts than a list of dictionaries:
+ *      { "date": "2026-12-13", "activeKcal": 281, "dietaryKcal": 2210, … }
+ *    Values may be numbers or numeric text ("281.5", or "281,5" from a German-locale phone),
+ *    since a Shortcuts field typed as Text sends its number as a string.
  *
  * Dates are taken as written (the phone's local calendar day), never shifted through UTC.
  * Pure: no network, no React — the route does the I/O.
@@ -110,6 +114,15 @@ export function dayOf(value: unknown): string | null {
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
+/** A number, or numeric text in the simple shape ("281.5" / "281,5"); anything else → null. */
+function simpleNumber(value: unknown): number | null {
+  if (isNumber(value)) return value;
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!/^\d+(?:[.,]\d+)?$/.test(text)) return null;
+  return Number(text.replace(',', '.'));
+}
+
 export class HealthPayloadError extends Error {}
 
 /** Parse either shape into days (sorted by date). Throws HealthPayloadError on a foreign shape. */
@@ -145,16 +158,17 @@ export function parseHealthPayload(body: unknown): HealthDay[] {
         if (value !== null) add(date, field, value, String(when));
       }
     }
-  } else if (Array.isArray(root.days)) {
-    for (const item of root.days as unknown[]) {
+  } else if (Array.isArray(root.days) || typeof root.date === 'string') {
+    const items = Array.isArray(root.days) ? (root.days as unknown[]) : [root];
+    for (const item of items) {
       if (!item || typeof item !== 'object') continue;
       const record = item as Record<string, unknown>;
       const date = dayOf(record.date);
       if (!date) continue;
       for (const [key, field] of Object.entries(SIMPLE)) {
-        const value = record[key];
+        const value = simpleNumber(record[key]);
         // The simple shape carries the day's totals: a later key replaces, never adds.
-        if (isNumber(value)) {
+        if (value !== null) {
           const day = days.get(date) ?? {};
           day[field] = { value, at: '' };
           days.set(date, day);
@@ -162,7 +176,9 @@ export function parseHealthPayload(body: unknown): HealthDay[] {
       }
     }
   } else {
-    throw new HealthPayloadError('Expected Health Auto Export JSON ({ data: { metrics } }) or { days: [...] }.');
+    throw new HealthPayloadError(
+      'Expected Health Auto Export JSON ({ data: { metrics } }), { days: [...] } or one day { date, ... }.',
+    );
   }
 
   return [...days.entries()]
