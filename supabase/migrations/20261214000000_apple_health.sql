@@ -46,6 +46,13 @@ create table if not exists health_days (
 
 alter table health_days enable row level security;
 
+-- Explicit, not left to default privileges: `db push` runs as a temporary role, whose new tables
+-- get no grants (see 20260922010000_grant_table_access.sql). Read-only for the app; only
+-- ingest_health writes here.
+revoke all on health_days from anon, authenticated;
+grant select on health_days to authenticated;
+grant all privileges on health_days to service_role;
+
 drop policy if exists "own health days" on health_days;
 create policy "own health days" on health_days
   for select using (user_id = (select auth.uid()));
@@ -78,9 +85,11 @@ drop policy if exists "own api tokens revoke" on api_tokens;
 create policy "own api tokens revoke" on api_tokens
   for update using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-revoke insert, delete on api_tokens from anon, authenticated;
-revoke update on api_tokens from anon, authenticated;
+-- Explicit grants, as for health_days: read your keys, set revoked_at; nothing else.
+revoke all on api_tokens from anon, authenticated;
+grant select on api_tokens to authenticated;
 grant update (revoked_at) on api_tokens to authenticated;
+grant all privileges on api_tokens to service_role;
 
 create or replace function create_api_token(p_name text) returns text
 language plpgsql
