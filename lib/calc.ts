@@ -357,6 +357,40 @@ function sameWeek(a: ArchivedWeek, b: ArchivedWeek): boolean {
   return a.weekStartDay === b.weekStartDay && a.weekStart === b.weekStart && a.weekEnd === b.weekEnd;
 }
 
+/**
+ * Moves the live week forward until it holds `today`, archiving each week it leaves — empty ones
+ * too, so their days stay on the calendar and can still be filled in (by hand, or by an Apple
+ * Health import). Returns null when the live week already holds today (or has no dates).
+ * Never invents values: every new week starts blank. More than `maxWeeks` behind (months away),
+ * the remaining gap is skipped and the live week jumps straight to the current one.
+ */
+export function rollWeekForward(
+  week: DayRow[],
+  startDay: WeekStartDay,
+  today: string,
+  makeId: () => string,
+  archivedAt: string,
+  maxWeeks = 26,
+): { archived: ArchivedWeek[]; week: DayRow[] } | null {
+  const endOf = (rows: DayRow[]) => buildArchivedWeek(rows, startDay).at(-1)?.date ?? '';
+  const firstEnd = endOf(week);
+  if (!firstEnd || today <= firstEnd) return null;
+
+  const archived: ArchivedWeek[] = [];
+  let current = week;
+  for (let i = 0; i < maxWeeks; i += 1) {
+    const days = buildArchivedWeek(current, startDay);
+    const end = days.at(-1)?.date ?? '';
+    if (!end || today <= end) break;
+    archived.push(summaryToArchivedWeek(days, startDay, makeId(), archivedAt));
+    const start = addDays(new Date(`${end}T12:00:00`), 1);
+    current = defaultWeek(startDay).map((row, index) => ({ ...row, date: toISODate(addDays(start, index)) }));
+  }
+  if (today > endOf(current)) current = currentWeekRows(startDay, new Date(`${today}T12:00:00`));
+
+  return { archived, week: current };
+}
+
 export function mergeHistory(existing: ArchivedWeek[], incoming: ArchivedWeek[]): ArchivedWeek[] {
   const merged = [...existing];
 
