@@ -153,6 +153,13 @@ cache if the app goes unused for weeks — harmless here, since everything is on
 
 ---
 
+## 4b. Shipping a change that needs a migration
+
+Apply the migration **before** the code that uses it reaches Vercel, or the live app calls a
+function that doesn't exist yet: `npx supabase db push`, then merge to `main`. The Apple Health
+change (`20261214000000_apple_health.sql`) is one of these — every Nutrition save goes through
+its `patch_entries` function.
+
 ## 5. When something goes wrong
 
 | What you see | What it means | Fix |

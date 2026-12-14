@@ -64,9 +64,10 @@ export const config = {
   /*
    * Everything except the files a home-screen install needs before anyone signs in: the manifest,
    * the service worker, the icons and the offline page. Redirecting those to /login would make the
-   * app un-installable and leave it with no offline shell.
+   * app un-installable and leave it with no offline shell. Also not the Apple Health endpoint: the
+   * phone posts there with a sync key, not a session.
    */
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline|icons/|api/health/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

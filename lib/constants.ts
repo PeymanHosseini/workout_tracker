@@ -56,6 +56,9 @@ export const FIELD_RULES: Record<'burn' | 'eat' | 'protein' | 'carb' | 'fat' | '
   weight: { min: 20, max: 400, decimals: 2 },
 };
 
+/** Apple Health: the fixed resting kcal added to Active Energy (profiles.resting_kcal). */
+export const RESTING_KCAL_RULE: NumberRule = { min: 500, max: 6000, decimals: 0 };
+
 /** Goal inputs: profiles.goal_target_weight is numeric(5,2), goal_weekly_rate numeric(4,2). */
 export const GOAL_RULES: Record<'targetWeight' | 'weeklyRate', NumberRule> = {
   targetWeight: { min: 20, max: 400, decimals: 2 },

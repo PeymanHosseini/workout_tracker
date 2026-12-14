@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TrackerStore } from './storage';
-import { diffRows, normalizeEntry, rowsToSnapshot, snapshotToRows } from './sync';
+import { diffRows, normalizeEntry, rowsToSnapshot, shownDates, snapshotToRows, withinDates } from './sync';
 import { withTimeout } from './with-timeout';
 import type { ArchivedWeekRow, ProfileRow, RowSet } from './sync';
 
@@ -8,12 +8,18 @@ import type { ArchivedWeekRow, ProfileRow, RowSet } from './sync';
  * Per-user store backed by Postgres. Every query is scoped by RLS to the signed-in user;
  * the explicit user_id here is what the policies check writes against.
  *
- * Writes are per-day: each save compares the snapshot against the last state known to be
- * on the server and touches only the days that actually changed. So editing Tuesday writes
- * one row, and a device that was offline no longer overwrites days it never touched.
+ * Writes are per day and per field: each save compares the snapshot against what this copy
+ * last showed and sends only the numbers that changed, through `patch_entries`. So editing
+ * Tuesday's weight writes one value, a device that was offline doesn't overwrite days it never
+ * touched, and a value imported from Apple Health since this copy loaded survives an edit to
+ * the same day.
  */
 export function createSupabaseStore(client: SupabaseClient, userId: string): TrackerStore {
-  /** What we believe the server holds. Null until a successful read. */
+  /**
+   * What this copy has shown — the server's rows for the days on screen. Null until a
+   * successful read. Rows for other days (imported ahead of the live week) are left out, so
+   * they're never diffed against or deleted.
+   */
   let baseline: RowSet | null = null;
 
   async function readRows(): Promise<RowSet> {
@@ -54,8 +60,9 @@ export function createSupabaseStore(client: SupabaseClient, userId: string): Tra
   return {
     async load() {
       const rows = await readRowsWithRetry();
-      baseline = rows;
-      return rowsToSnapshot({ profile: rows.profile ?? null, entries: rows.entries, weeks: rows.weeks });
+      const snapshot = rowsToSnapshot({ profile: rows.profile ?? null, entries: rows.entries, weeks: rows.weeks });
+      baseline = withinDates(rows, shownDates(snapshot));
+      return snapshot;
     },
 
     async save(snapshot) {
@@ -63,19 +70,20 @@ export function createSupabaseStore(client: SupabaseClient, userId: string): Tra
       const next: RowSet = { profile, entries, weeks };
 
       // No baseline (first save after an offline start): read first, so we diff against
-      // what's really there instead of blindly rewriting every row.
+      // what's really there instead of blindly rewriting every row — but clear nothing.
+      let withholdDeletes = false;
       if (!baseline) {
+        withholdDeletes = true;
         try {
-          baseline = await readRows();
+          baseline = withinDates(await readRows(), shownDates(snapshot));
         } catch {
           baseline = null;
         }
       }
 
-      const { entryUpserts, entryDeletes, weekUpserts, weekDeletes, profileChanged } = diffRows(
-        baseline,
-        next,
-      );
+      const { entryPatches, weekUpserts, weekDeletes, profileChanged } = diffRows(baseline, next, {
+        withholdDeletes,
+      });
       const now = new Date().toISOString();
 
       if (profileChanged) {
@@ -85,19 +93,10 @@ export function createSupabaseStore(client: SupabaseClient, userId: string): Tra
         if (write.error) throw new Error(write.error.message);
       }
 
-      if (entryUpserts.length) {
-        const write = await client
-          .from('entries')
-          .upsert(
-            entryUpserts.map((entry) => ({ user_id: userId, ...entry, updated_at: now })),
-            { onConflict: 'user_id,date' },
-          );
+      // patch_entries takes at most 400 days per call (an import can touch many).
+      for (let i = 0; i < entryPatches.length; i += 400) {
+        const write = await client.rpc('patch_entries', { p_patches: entryPatches.slice(i, i + 400) });
         if (write.error) throw new Error(write.error.message);
-      }
-
-      if (entryDeletes.length) {
-        const del = await client.from('entries').delete().eq('user_id', userId).in('date', entryDeletes);
-        if (del.error) throw new Error(del.error.message);
       }
 
       if (weekUpserts.length) {
