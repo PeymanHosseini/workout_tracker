@@ -86,6 +86,10 @@ weeks, and would work in an iOS app.
 | `lib/use-finished-workouts.ts` | Every finished workout — history, its calendar, the Training charts |
 | `lib/exercise-catalog.ts` | The bundled catalogue of ~870 exercises and their picture URLs |
 | `scripts/build-exercise-catalog.mjs` | Rebuilds that catalogue from free-exercise-db (pinned commit) |
+| `lib/health-import.ts` | Reads what the iPhone sends from Apple Health into one record per day |
+| `lib/health-store.ts` | Settings → Apple Health: resting kcal and sync keys |
+| `app/api/health/ingest/route.ts` | Where the iPhone posts Apple Health data, with a sync key |
+| `components/HealthSync.tsx` | The Apple Health group in Settings |
 | `supabase/migrations/` | The database schema (tables, rules, indexes) |
 
 ---

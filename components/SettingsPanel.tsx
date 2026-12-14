@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { ALL_DAYS, LANGUAGES, THEMES } from '../lib/constants';
 import { useT } from '../lib/i18n-context';
 import { Dropdown } from './Dropdown';
+import { HealthSync } from './HealthSync';
+import type { HealthSettingsStore } from '../lib/health-store';
 import type { Language, ThemeMode, WeekStartDay } from '../lib/types';
 
 /* ---------- small building blocks ---------- */
@@ -175,6 +177,7 @@ export function SettingsPanel({
   onImport,
   onResetWeek,
   onClearArchive,
+  health,
 }: {
   open: boolean;
   onClose: () => void;
@@ -195,6 +198,8 @@ export function SettingsPanel({
   onImport: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onResetWeek: () => void;
   onClearArchive: () => void;
+  /** Present when signed in: Apple Health sync needs an account. */
+  health?: HealthSettingsStore;
 }) {
   const { t } = useT();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -351,6 +356,12 @@ export function SettingsPanel({
               />
             </Row>
           </Group>
+
+          {health && (
+            <Group title={t('health.title')}>
+              <HealthSync store={health} open={open} />
+            </Group>
+          )}
 
           <Group title={t('settings.data')}>
             <ActionRow label={t('settings.export')} hint={backupHint} onClick={andClose(onExport)} />

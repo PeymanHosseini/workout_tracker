@@ -136,6 +136,10 @@ export function createOfflineStore(
       await flush();
     },
 
+    isIdle() {
+      return pending === null;
+    },
+
     dispose() {
       if (typeof window !== 'undefined') window.removeEventListener('online', onOnline);
       if (timer !== null) clearTimer(timer);

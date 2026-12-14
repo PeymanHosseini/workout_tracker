@@ -34,6 +34,12 @@ export type TrackerSnapshot = {
 export interface TrackerStore {
   load(): Promise<StoredData | null>;
   save(snapshot: TrackerSnapshot): Promise<void>;
+  /**
+   * False while a save is waiting to reach the server. The app only re-reads (to pick up
+   * changes from another device or an Apple Health import) when nothing is waiting, so a
+   * re-read can never roll back an edit that hasn't landed yet. Absent = always idle.
+   */
+  isIdle?(): boolean;
 }
 
 /** Browser-local store: one JSON blob under STORAGE_KEY. Survives offline, never leaves the device. */

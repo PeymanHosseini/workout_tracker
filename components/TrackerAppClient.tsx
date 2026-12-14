@@ -6,6 +6,7 @@ import { createOfflineStore, memoryKeyValueStore } from '../lib/offline-store';
 import type { SyncStatus } from '../lib/offline-store';
 import { createSupabaseStore } from '../lib/supabase-store';
 import { createSupabaseWorkoutStore } from '../lib/workout-store';
+import { createHealthSettingsStore } from '../lib/health-store';
 import { createClient } from '../lib/supabase/client';
 import { TrackerApp } from './TrackerApp';
 
@@ -57,6 +58,8 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
   const workoutCacheKey = `cut-tracker-workout:${userId}`;
   const workoutStore = useMemo(() => createSupabaseWorkoutStore(supabase, userId), [supabase, userId]);
 
+  const healthStore = useMemo(() => createHealthSettingsStore(supabase, userId), [supabase, userId]);
+
   useEffect(() => () => store.dispose(), [store]);
 
   async function signOut() {
@@ -80,6 +83,7 @@ export function TrackerAppClient({ userId, email }: { userId: string; email: str
       workoutCacheKey={workoutCacheKey}
       account={{ email, onSignOut: signOut }}
       syncStatus={syncStatus}
+      healthStore={healthStore}
     />
   );
 }

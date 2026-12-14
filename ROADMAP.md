@@ -28,6 +28,7 @@ date, TDEE from intake vs the scale, four languages, light/dark/glass, accounts,
 | 8 | Warm-up/drop/failure sets, per-exercise notes, reorder | `bd60398` |
 | 10a | Installable on a phone: icons, manifest, offline shell | `15e61af` |
 | 10b | Deployed on Vercel + hosted Supabase | 22 Sep 2026 |
+| 13 | Apple Health import; per-field day writes | branch `apple-health-sync` |
 
 \* Step 7 (per-exercise progress) mostly arrived early with the Training charts; only the
 personal-records list is still open.
@@ -78,7 +79,8 @@ Installing from Safari works as soon as it's deployed (DEPLOY.md, §3). Beyond t
 - **Body measurements** (waist, chest) alongside weight.
 - **A weekly review**: what the training and the deficit did to each other.
 - **Programmes** — routines in a planned week, not just a list.
-- **Apple Health / Google Fit** import for burn and weight, so the Burn column fills itself.
+- **Google Fit / Health Connect** import, through the same endpoint as Apple Health.
+- **Mark imported numbers** in the day editor (`entries.auto_fields` already says which they are).
 - **Self-hosted exercise pictures** if the CDN ever becomes a liability.
 - **A real name**, replacing the *Fitness Tracker* placeholder — then the icon, the sign-in email
   and the manifest follow it. The repo and storage keys stay `cut-tracker`.

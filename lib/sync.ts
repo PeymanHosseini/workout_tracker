@@ -197,7 +197,9 @@ export function rowsToSnapshot({
     ? datesBetween(liveStart, toISODate(addDays(new Date(`${liveStart}T12:00:00`), 6)), 7).map((date) =>
         entryToDayRow(byDate.get(date), date),
       )
-    : currentWeekRows(weekStartDay);
+    : // No live week saved yet: this calendar week, still filled from any rows already stored
+      // (an import can arrive before the first save) — shown blank, they'd be cleared on save.
+      currentWeekRows(weekStartDay).map((row) => entryToDayRow(byDate.get(row.date), row.date));
 
   return {
     goal: {
@@ -223,33 +225,67 @@ export type RowSet = {
 
 const ENTRY_FIELDS = ['burn', 'eat', 'protein', 'carb', 'fat', 'weight'] as const;
 
-/** Numeric columns can come back as strings; compare by value, not by representation. */
-function sameEntry(a: EntryRow, b: EntryRow): boolean {
-  return ENTRY_FIELDS.every((field) => {
-    const x = a[field];
-    const y = b[field];
-    if (x === null || y === null) return x === y;
-    return Number(x) === Number(y);
-  });
-}
-
+/** Numeric columns can come back as strings, so values are compared by number (`sameValue`). */
 const weekKey = (week: ArchivedWeekRow) => `${week.week_start}:${week.week_end}`;
 
+/** A change to one day: only the columns present are written; null clears one. */
+export type EntryPatch = { date: string } & Partial<Record<EntryField, number | null>>;
+
+type EntryField = (typeof ENTRY_FIELDS)[number];
+
+const sameValue = (x: number | null, y: number | null) =>
+  x === null || y === null ? x === y : Number(x) === Number(y);
+
+/** The columns of `next` that differ from `before` (all set columns when there's no `before`). */
+function entryPatch(before: EntryRow | undefined, next: EntryRow): EntryPatch | null {
+  const patch: EntryPatch = { date: next.date };
+  let changed = false;
+  for (const field of ENTRY_FIELDS) {
+    const value = next[field];
+    // A day this copy has never seen: send only what was typed, so columns filled elsewhere
+    // (another device, an Apple Health import) are left alone.
+    if (!before ? value !== null : !sameValue(before[field], value)) {
+      patch[field] = value;
+      changed = true;
+    }
+  }
+  return changed ? patch : null;
+}
+
 /**
- * What actually changed since `baseline` — so a save touches only the days you edited
- * rather than rewriting the whole history (and rather than clobbering days another
- * device changed in the meantime).
+ * The dates a snapshot shows: the live week and every archived week. Rows outside these
+ * (e.g. a day imported from Apple Health before its week is on screen) are none of this
+ * copy's business — it must neither diff against them nor delete them.
+ */
+export function shownDates(data: Pick<StoredData, 'week' | 'history'>): Set<string> {
+  const dates = new Set<string>();
+  for (const row of data.week ?? []) if (row.date) dates.add(row.date);
+  for (const week of data.history ?? []) for (const row of week.days) if (row.date) dates.add(row.date);
+  return dates;
+}
+
+/** A row set narrowed to the days a snapshot shows. */
+export function withinDates(rows: RowSet, dates: Set<string>): RowSet {
+  return { ...rows, entries: rows.entries.filter((entry) => dates.has(entry.date)) };
+}
+
+/**
+ * What actually changed since `baseline` — so a save touches only the days you edited, and
+ * within a day only the numbers you changed. A stale copy of a day therefore can't blank a
+ * value that was imported or typed on another device since; a cleared day becomes nulls for
+ * the columns this copy knew, and the database drops the row once nothing is left in it.
  *
- * With no baseline (first save of a session, or after an offline start) deletes are
- * withheld: this copy can't tell "deleted here" from "added elsewhere", and losing a
- * day is worse than keeping a stale one.
+ * `baseline` must be what this copy has shown, not everything on the server (see
+ * `withinDates`). With `withholdDeletes` (the first save after an offline start) nothing is
+ * cleared: this copy can't tell "deleted here" from "added elsewhere", and losing a day is
+ * worse than keeping a stale one.
  */
 export function diffRows(
   baseline: RowSet | null,
   next: RowSet,
+  { withholdDeletes = !baseline }: { withholdDeletes?: boolean } = {},
 ): {
-  entryUpserts: EntryRow[];
-  entryDeletes: string[];
+  entryPatches: EntryPatch[];
   weekUpserts: ArchivedWeekRow[];
   weekDeletes: ArchivedWeekRow[];
   profileChanged: boolean;
@@ -257,14 +293,19 @@ export function diffRows(
   const prevEntries = new Map((baseline?.entries ?? []).map((entry) => [entry.date, entry] as const));
   const nextEntries = new Map(next.entries.map((entry) => [entry.date, entry] as const));
 
-  const entryUpserts = next.entries.filter((entry) => {
-    const before = prevEntries.get(entry.date);
-    return !before || !sameEntry(before, entry);
-  });
-
-  const entryDeletes = baseline
-    ? [...prevEntries.keys()].filter((date) => !nextEntries.has(date))
-    : [];
+  const entryPatches: EntryPatch[] = [];
+  for (const entry of next.entries) {
+    const patch = entryPatch(prevEntries.get(entry.date), entry);
+    if (patch) entryPatches.push(patch);
+  }
+  if (!withholdDeletes) {
+    for (const [date, before] of prevEntries) {
+      if (nextEntries.has(date)) continue;
+      const patch: EntryPatch = { date };
+      for (const field of ENTRY_FIELDS) if (before[field] !== null) patch[field] = null;
+      entryPatches.push(patch);
+    }
+  }
 
   const prevWeeks = new Map((baseline?.weeks ?? []).map((week) => [weekKey(week), week] as const));
   const nextWeeks = new Map(next.weeks.map((week) => [weekKey(week), week] as const));
@@ -274,7 +315,7 @@ export function diffRows(
     return !before || before.archived_at !== week.archived_at || before.week_start_day !== week.week_start_day;
   });
 
-  const weekDeletes = baseline
+  const weekDeletes = !withholdDeletes
     ? [...prevWeeks.entries()].filter(([key]) => !nextWeeks.has(key)).map(([, week]) => week)
     : [];
 
@@ -287,7 +328,7 @@ export function diffRows(
       return Number(a) !== Number(b);
     });
 
-  return { entryUpserts, entryDeletes, weekUpserts, weekDeletes, profileChanged };
+  return { entryPatches, weekUpserts, weekDeletes, profileChanged };
 }
 
 /** Keep only the columns we store, so DB extras (user_id, updated_at) don't affect comparisons. */

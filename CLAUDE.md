@@ -121,6 +121,10 @@ lib/
   supabase/              → browser + server clients
   constants.ts           → STORAGE_KEY, day/field/color constants, KCAL_PER_KG
   calc.ts                → ALL pure logic (summaries, archiving, migration, chart data)
+  health-import.ts       → pure: Health Auto Export JSON (or our `{ days }` shape) → one record per day
+  health-store.ts        → Settings → Apple Health: resting kcal + sync keys (Postgres, RLS)
+app/api/health/ingest/   → POST endpoint the iPhone posts to with a sync key (no session)
+components/HealthSync.tsx → the Apple Health group in Settings
 ```
 
 **Rule of thumb:** business logic goes in `lib/calc.ts` (pure, no React). Components stay
@@ -203,6 +207,28 @@ presentational and pass callbacks down. Put new shared types in `lib/types.ts`.
   With no baseline (offline start) it re-reads first, and **withholds deletes**: this copy can't
   tell "deleted here" from "added on another device", and losing a day is worse than keeping a
   stale one.
+
+## Apple Health import
+
+- Apple Health has no cloud API, so an app on the phone posts to `POST /api/health/ingest` with
+  `Authorization: Bearer ft_…` (a **sync key** from Settings → Apple Health; only its SHA-256 is
+  stored, in `api_tokens`). Health Auto Export today; a native iOS app later can post the simple
+  `{ days: [...] }` shape to the same endpoint. `middleware.ts` must keep excluding `api/health/`.
+- The route parses (`lib/health-import.ts`) and calls `ingest_health(token, days)` with the anon
+  key — SECURITY DEFINER, it resolves the user from the key. Raw numbers go to `health_days`;
+  `entries` gets **burn = `profiles.resting_kcal` + Active Energy** (left alone when resting kcal
+  isn't set — the watch only logs resting energy while worn, so its own figure undercounts),
+  eat/protein/carb/fat from Dietary Energy and nutrients, weight from Body Mass.
+- **A typed value always wins.** `entries.auto_fields` lists the columns an import set; an import
+  only writes a column that's blank or already in that list, and `patch_entries` (every app save)
+  removes the columns it writes from it. Only days within the last 120 are imported.
+- **App writes are per field.** `diffRows` produces `EntryPatch`es (only changed columns; a day
+  this copy never saw sends only what was typed; a cleared day sends nulls for the columns it
+  knew) and `patch_entries` applies them, dropping a row left empty. The store's baseline is the
+  server rows *for the days on screen* (`withinDates(rows, shownDates(snapshot))`), so a day
+  imported ahead of the live week is never diffed against or deleted.
+- `TrackerApp` re-reads when the app returns to the foreground (and after archiving), but only
+  when `store.isIdle()` and no save is queued — a re-read must never roll back an unsaved edit.
 
 ## UI conventions
 

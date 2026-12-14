@@ -28,6 +28,7 @@ import { useWorkoutLibrary } from '../lib/use-workout-library';
 import { useWorkoutSession } from '../lib/use-workout-session';
 import { completedSets, onlyCompleted } from '../lib/calc';
 import type { WorkoutStore } from '../lib/workout-store';
+import type { HealthSettingsStore } from '../lib/health-store';
 import { applyGlass, applyTheme, readGlass } from '../lib/theme';
 import { I18nProvider, useT } from '../lib/i18n-context';
 import type {
@@ -37,6 +38,7 @@ import type {
   DayRow,
   Goal,
   Language,
+  StoredData,
   Tab,
   ThemeMode,
   WeekStartDay,
@@ -57,6 +59,7 @@ export function TrackerApp(props: {
   workoutCacheKey?: string;
   account?: { email: string; onSignOut: () => void };
   syncStatus?: SyncStatus;
+  healthStore?: HealthSettingsStore;
 } = {}) {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
   return (
@@ -72,6 +75,7 @@ function TrackerAppInner({
   workoutCacheKey,
   account,
   syncStatus,
+  healthStore,
   language,
   onLanguageChange,
 }: {
@@ -85,6 +89,8 @@ function TrackerAppInner({
   /** Present when signed in; absent for the local-only build. */
   account?: { email: string; onSignOut: () => void };
   syncStatus?: SyncStatus;
+  /** Settings → Apple Health; present when signed in. */
+  healthStore?: HealthSettingsStore;
 }) {
   const { t } = useT();
   const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(DEFAULT_WEEK_START);
@@ -140,23 +146,34 @@ function TrackerAppInner({
   const toastTimer = useRef<number | null>(null);
   const saveTimer = useRef<number | null>(null);
 
+  /** Put loaded data on screen — on the first load and on every re-read. */
+  const applyLoaded = useCallback(
+    (parsed: StoredData) => {
+      const savedStartDay = parsed.weekStartDay ?? DEFAULT_WEEK_START;
+      setWeekStartDay(savedStartDay);
+      setArchiveViewMode(parsed.archiveViewMode ?? 'weekly');
+      setGoal(parsed.goal ?? DEFAULT_GOAL);
+      setTheme(parsed.theme ?? DEFAULT_THEME);
+      onLanguageChange(parsed.language ?? DEFAULT_LANGUAGE);
+      setLastBackupAt(parsed.lastBackupAt);
+      setWeek(parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay));
+      setHistory(sortHistoryByDate(parsed.history ?? []));
+    },
+    [onLanguageChange],
+  );
+
+  const lastRead = useRef(0);
+
   // Load once on mount. Async so a server-backed store can drop in unchanged.
   useEffect(() => {
     let cancelled = false;
+    lastRead.current = Date.now();
 
     store
       .load()
       .then((parsed) => {
         if (cancelled || !parsed) return;
-        const savedStartDay = parsed.weekStartDay ?? DEFAULT_WEEK_START;
-        setWeekStartDay(savedStartDay);
-        setArchiveViewMode(parsed.archiveViewMode ?? 'weekly');
-        setGoal(parsed.goal ?? DEFAULT_GOAL);
-        setTheme(parsed.theme ?? DEFAULT_THEME);
-        onLanguageChange(parsed.language ?? DEFAULT_LANGUAGE);
-        setLastBackupAt(parsed.lastBackupAt);
-        setWeek(parsed.week ? reorderWeekRows(parsed.week, savedStartDay) : currentWeekRows(savedStartDay));
-        setHistory(sortHistoryByDate(parsed.history ?? []));
+        applyLoaded(parsed);
       })
       .catch(() => {
         loadFailed.current = true;
@@ -170,21 +187,60 @@ function TrackerAppInner({
     return () => {
       cancelled = true;
     };
-  }, [store, onLanguageChange]);
+  }, [store, applyLoaded]);
 
   // Persist (debounced, and never throws on quota / private mode / a failed request).
   useEffect(() => {
     if (!hasLoaded.current || loadFailed.current) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null;
       store
         .save({ goal, theme, language, lastBackupAt, weekStartDay, archiveViewMode, week, history })
         .catch(() => showToast(t('toast.saveFailed')));
     }, 400);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
     };
   }, [store, goal, theme, language, lastBackupAt, weekStartDay, archiveViewMode, week, history]);
+
+  /*
+   * Re-read when the app comes back to the foreground, so days filled in by an Apple Health
+   * import or on another device show up without a reload. Only while nothing is waiting to be
+   * saved — a re-read must never roll back an edit that hasn't reached the server — and an
+   * edit made while the read is in flight wins (the next re-read catches up).
+   */
+  const refresh = useCallback(
+    function refresh(attempt = 0) {
+      if (!hasLoaded.current || loadFailed.current || store === localStore) return;
+      const busy = () => saveTimer.current !== null || store.isIdle?.() === false;
+      const retry = () => {
+        if (attempt < 5) window.setTimeout(() => refresh(attempt + 1), 2000);
+      };
+      if (busy()) return retry();
+      lastRead.current = Date.now();
+      store
+        .load()
+        .then((parsed) => {
+          if (!parsed) return;
+          if (busy()) return retry();
+          applyLoaded(parsed);
+        })
+        .catch(() => {
+          // Offline: what's on screen stays; the next foregrounding tries again.
+        });
+    },
+    [store, applyLoaded],
+  );
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRead.current > 15_000) refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refresh]);
 
   useEffect(() => setGlass(readGlass()), []);
 
@@ -312,6 +368,9 @@ function TrackerAppInner({
     }
     setWeek(fresh);
     showToast(t('toast.archived'));
+    // The new week may already hold imported days (Apple Health runs ahead of the archive):
+    // once the archive is saved, read them in. Deferred so the save it waits for is queued.
+    window.setTimeout(() => refresh(), 0);
   }
 
   function resetWeek() {
@@ -586,6 +645,7 @@ function TrackerAppInner({
         onImport={importBackup}
         onResetWeek={resetWeek}
         onClearArchive={clearArchive}
+        health={healthStore}
       />
 
       <Toast message={toast.msg} visible={toast.visible} />
