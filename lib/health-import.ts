@@ -172,6 +172,15 @@ export function parseHealthPayload(body: unknown): HealthDay[] {
       for (const [field, acc] of Object.entries(fields) as Array<[Field, Acc]>) {
         day[field] = field === 'weight_kg' ? Math.round(acc.value * 100) / 100 : Math.round(acc.value);
       }
+      // 0 kcal eaten means nothing logged yet (a shortcut run before breakfast sums to 0), and
+      // a blank day must stay blank — never 0 — or it drags every average down. Its macros
+      // are 0 for the same reason. A later sync with real food fills them in.
+      if (day.dietary_kcal === 0) {
+        delete day.dietary_kcal;
+        delete day.protein_g;
+        delete day.carb_g;
+        delete day.fat_g;
+      }
       return day;
     });
 }
